@@ -100,9 +100,10 @@ def youtube_post(job_id: str, index: int, _auth_ok: None = Depends(_auth)) -> di
     video = _clip_path(job_id, index, ".mp4")
     srt_path = video.with_suffix(".srt")
     script = srt_path.read_text(encoding="utf-8") if srt_path.is_file() else ""
+    spoken = "\n".join(youtube.caption_lines(script))
     title = youtube.caption_title(script)
     try:
-        return youtube.publish(data_dir, video, title, script)
+        return youtube.publish(data_dir, video, title, spoken)
     except RuntimeError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 

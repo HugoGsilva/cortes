@@ -139,12 +139,20 @@ def publish(data_dir: Path, video: Path, title: str, description: str) -> dict:
     return {"id": video_id, "url": f"https://www.youtube.com/shorts/{video_id}"}
 
 
-def caption_title(srt: str) -> str:
+def caption_lines(srt: str) -> list[str]:
+    lines = []
     for line in srt.splitlines():
-        text = line.strip()
-        if text and not text.isdigit() and "-->" not in text:
-            return text[:100]
-    return "Cortes"
+        if "-->" in line:
+            continue
+        text = line.strip().replace("<", "").replace(">", "")
+        if text and not text.isdigit():
+            lines.append(text)
+    return lines
+
+
+def caption_title(srt: str) -> str:
+    lines = caption_lines(srt)
+    return lines[0][:100] if lines else "Cortes"
 
 
 def _access_token(data_dir: Path) -> str:
