@@ -5,6 +5,7 @@ from __future__ import annotations
 import hmac
 import os
 import re
+import secrets
 import shutil
 import threading
 import uuid
@@ -14,6 +15,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
+from app import youtube
 from app.worker import Store, remove_job_files, run_forever
 
 _ID = re.compile(r"^[a-f0-9]{32}$")
@@ -67,6 +69,42 @@ def health() -> dict:
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+
+
+@app.get("/youtube/status")
+def youtube_status(_auth_ok: None = Depends(_auth)) -> dict:
+    return youtube.status(data_dir)
+
+
+@app.get("/youtube/connect")
+def youtube_connect(_auth_ok: None = Depends(_auth)) -> dict:
+    try:
+        return {"url": youtube.connect_url(data_dir, secrets.token_urlsafe(24))}
+    except RuntimeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@app.get("/youtube/callback", response_class=HTMLResponse)
+def youtube_callback(code: str = "", state: str = "", error: str = "") -> str:
+    if error or not code:
+        return "<p>YouTube não autorizou. Volte ao Cortes e conecte de novo.</p>"
+    try:
+        channel = youtube.finish_connect(data_dir, code, state)
+    except RuntimeError as failure:
+        return f"<p>{failure}</p>"
+    return f"<p>YouTube conectado: {channel}. Pode fechar esta aba e postar o clipe.</p>"
+
+
+@app.post("/jobs/{job_id}/clips/{index}/youtube")
+def youtube_post(job_id: str, index: int, _auth_ok: None = Depends(_auth)) -> dict:
+    video = _clip_path(job_id, index, ".mp4")
+    srt_path = video.with_suffix(".srt")
+    script = srt_path.read_text(encoding="utf-8") if srt_path.is_file() else ""
+    title = youtube.caption_title(script)
+    try:
+        return youtube.publish(data_dir, video, title, script)
+    except RuntimeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @app.get("/jobs")

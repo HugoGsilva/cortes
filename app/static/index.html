@@ -27,6 +27,7 @@
   <label for="file">Vídeo</label>
   <input id="file" type="file" accept="video/*">
   <button id="send" type="button">Enviar</button>
+  <button id="youtube" type="button">Conectar YouTube</button>
   <p id="msg"></p>
   <div id="list"></div>
   <script>
@@ -65,6 +66,7 @@
         for (let i = 0; i < (job.clip_done || 0); i += 1) {
           const n = String(i).padStart(3, "0");
           clips.push(`<button type="button" data-dl="/jobs/${job.id}/clips/${i}/video" data-name="${n}.mp4">${n}.mp4</button>`);
+          clips.push(`<button type="button" data-yt="/jobs/${job.id}/clips/${i}/youtube">Postar não listado</button>`);
         }
         return `<article><strong>${job.source_name || job.id}</strong><br>${job.status} ${job.clip_done || 0}/${job.clip_total || 0}${job.error ? `<div class="err">${job.error}</div>` : ""}<div>${clips.join(" ")}</div></article>`;
       }).join("");
@@ -98,10 +100,34 @@
       }
     });
 
-    document.querySelector("#list").addEventListener("click", (event) => {
-      const button = event.target.closest("[data-dl]");
-      if (!button) return;
-      download(button.dataset.dl, button.dataset.name).catch((error) => { msg.textContent = error.message; });
+    document.querySelector("#youtube").addEventListener("click", async () => {
+      msg.textContent = "";
+      try {
+        const data = await api("/youtube/connect");
+        location.href = data.url;
+      } catch (error) {
+        msg.textContent = error.message;
+      }
+    });
+
+    document.querySelector("#list").addEventListener("click", async (event) => {
+      const downloadButton = event.target.closest("[data-dl]");
+      if (downloadButton) {
+        download(downloadButton.dataset.dl, downloadButton.dataset.name).catch((error) => { msg.textContent = error.message; });
+        return;
+      }
+      const postButton = event.target.closest("[data-yt]");
+      if (!postButton) return;
+      postButton.disabled = true;
+      msg.textContent = "enviando ao YouTube";
+      try {
+        const data = await api(postButton.dataset.yt, { method: "POST" });
+        msg.innerHTML = `postado, não listado: <a href="${data.url}" target="_blank" rel="noopener">${data.url}</a>`;
+      } catch (error) {
+        msg.textContent = error.message;
+      } finally {
+        postButton.disabled = false;
+      }
     });
 
     refresh();
