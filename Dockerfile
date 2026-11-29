@@ -12,7 +12,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && chown app:app /data
 
 COPY app ./app
-USER app
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod 755 /entrypoint.sh
 
 ENV DATA_DIR=/data \
     OMP_NUM_THREADS=2 \
@@ -27,4 +28,4 @@ ENV DATA_DIR=/data \
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=25s \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
+CMD ["/entrypoint.sh"]
