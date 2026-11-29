@@ -175,8 +175,10 @@ def video_filter(srt: Path | None, vertical: bool) -> str:
     if srt is None or not srt.exists() or srt.stat().st_size == 0:
         return geom
     path = str(srt).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
-    style = "FontName=DejaVu Sans,FontSize=16,Outline=2,Shadow=0,Alignment=2,MarginV=64"
-    return f"{geom},subtitles='{path}':force_style='{style}'"
+    if srt.suffix.lower() == ".ass":
+        return f"{geom},subtitles='{path}':original_size=720x1280"
+    style = "FontName=DejaVu Sans,FontSize=40,Bold=1,Outline=2,Shadow=0,Alignment=8,MarginL=70,MarginR=70,MarginV=170"
+    return f"{geom},subtitles='{path}':original_size=720x1280:force_style='{style}'"
 
 
 def _rotation(stream: dict) -> int:

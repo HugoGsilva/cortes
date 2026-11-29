@@ -9,7 +9,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from app.caption import transcribe, write_srt
+from app.caption import transcribe, write_ass, write_srt
 from app.media import detect_silences, encode_clip, extract_wav, probe
 from app.windows import plan_windows
 
@@ -175,7 +175,7 @@ def _process(store: Store, data_dir: Path, job_id: str) -> None:
             out = clips / f"{index:03}.mp4"
             extract_wav(source, wav, start, length)
             try:
-                lines = transcribe(wav)
+                lines, words = transcribe(wav)
             except Exception as exc:
                 print(f"[cortes] {job_id} clipe {index} sem legenda: {exc}", flush=True)
                 raise RuntimeError(f"legenda falhou: {exc}") from exc
@@ -183,10 +183,17 @@ def _process(store: Store, data_dir: Path, job_id: str) -> None:
                 wav.unlink(missing_ok=True)
             if lines:
                 write_srt(lines, srt)
+            ass = clips / f"{index:03}.ass"
+            burn = None
+            if words:
+                write_ass(words, ass)
+                burn = ass
+            elif lines:
+                burn = srt
             encode_clip(
                 source,
                 out,
-                srt if lines else None,
+                burn,
                 start=start,
                 length=length,
                 vertical=info.vertical,

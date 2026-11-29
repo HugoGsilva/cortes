@@ -95,6 +95,15 @@ def youtube_callback(code: str = "", state: str = "", error: str = "") -> str:
     return f"<p>YouTube conectado: {channel}. Pode fechar esta aba e postar o clipe.</p>"
 
 
+@app.delete("/youtube/videos/{video_id}")
+def youtube_delete(video_id: str, _auth_ok: None = Depends(_auth)) -> dict:
+    try:
+        youtube.remove(data_dir, video_id)
+    except RuntimeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return {"deleted": video_id}
+
+
 @app.post("/jobs/{job_id}/clips/{index}/youtube")
 def youtube_post(job_id: str, index: int, _auth_ok: None = Depends(_auth)) -> dict:
     video = _clip_path(job_id, index, ".mp4")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -12,7 +13,8 @@ from pathlib import Path
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
-SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
+SCOPES = "https://www.googleapis.com/auth/youtube.force-ssl"
+_VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
 def configured() -> bool:
@@ -89,6 +91,24 @@ def finish_connect(data_dir: Path, code: str, state: str) -> str:
         encoding="utf-8",
     )
     return channel
+
+
+def remove(data_dir: Path, video_id: str) -> None:
+    if not _VIDEO_ID.fullmatch(video_id):
+        raise RuntimeError("id de vídeo inválido")
+    access = _access_token(data_dir)
+    request = urllib.request.Request(
+        "https://www.googleapis.com/youtube/v3/videos?id=" + urllib.parse.quote(video_id),
+        method="DELETE",
+        headers={"Authorization": f"Bearer {access}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return
+        raise RuntimeError(_google_error(error)) from error
 
 
 def publish(data_dir: Path, video: Path, title: str, description: str) -> dict:
