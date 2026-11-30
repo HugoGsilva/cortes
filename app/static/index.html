@@ -8,43 +8,67 @@
     :root { color-scheme: dark; }
     body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 40rem; padding: 1.5rem; background: #14120e; color: #f4efe6; }
     h1 { font-size: 1.4rem; margin: 0 0 0.4rem; }
-    p { color: #c9bfb0; }
-    label { display: block; margin: 0.8rem 0 0.3rem; }
+    p, .hint { color: #c9bfb0; }
+    label { display: block; margin: 0 0 0.4rem; }
     input, button { font: inherit; }
-    input[type="password"], input[type="file"], input[type="url"] { width: 100%; }
-    button { background: #e6c27a; color: #1a140c; border: 0; padding: 0.55rem 0.9rem; margin-top: 0.8rem; cursor: pointer; }
+    input[type="url"], input[type="file"] { width: 100%; box-sizing: border-box; }
+    button, .link { background: #e6c27a; color: #1a140c; border: 0; padding: 0.55rem 0.9rem; cursor: pointer; }
+    button.quiet, .link { background: transparent; color: #e6c27a; padding-left: 0; }
     button:disabled { opacity: 0.5; }
+    form { display: flex; gap: 0.6rem; align-items: center; }
+    form input { flex: 1; }
     article { border-top: 1px solid #3a342c; padding: 0.8rem 0; }
     .err { color: #ffb4a8; }
     a { color: #e6c27a; }
+    details { margin-top: 1.2rem; }
   </style>
 </head>
 <body>
   <h1>Cortes</h1>
-  <p>Um vídeo por vez. A VPS corta em janelas de cerca de 50 segundos, legenda em português e entrega o vertical.</p>
-  <label for="token">Token</label>
-  <input id="token" type="password" autocomplete="current-password">
-  <label for="file">Vídeo</label>
-  <input id="file" type="file" accept="video/*">
-  <button id="send" type="button">Enviar</button>
-  <label for="vod">Link do seu VOD já encerrado</label>
-  <input id="vod" type="url" placeholder="https://www.twitch.tv/videos/...">
-  <button id="fetch" type="button">Baixar e cortar</button>
-  <button id="youtube" type="button">Conectar YouTube</button>
-  <p id="msg"></p>
+  <p>Cole o link de um VOD seu, já encerrado. Twitch, YouTube ou Kick. Um por vez.</p>
+  <label for="vod">Link do VOD</label>
+  <form id="vod-form">
+    <input id="vod" type="url" placeholder="https://..." autofocus>
+    <button id="fetch" type="submit">Cortar</button>
+  </form>
+  <p id="msg" role="status"></p>
   <div id="list"></div>
+  <details>
+    <summary>Arquivo ou YouTube</summary>
+    <label for="file">Enviar um arquivo do computador</label>
+    <input id="file" type="file" accept="video/*">
+    <button id="send" type="button">Enviar arquivo</button>
+    <button id="youtube" class="quiet" type="button">Conectar YouTube</button>
+  </details>
   <script>
-    const tokenInput = document.querySelector("#token");
     const msg = document.querySelector("#msg");
-    tokenInput.value = sessionStorage.getItem("cortes-token") || "";
-    tokenInput.addEventListener("change", () => sessionStorage.setItem("cortes-token", tokenInput.value.trim()));
 
-    function headers() {
-      return { Authorization: "Bearer " + tokenInput.value.trim() };
+    function esc(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
+    }
+
+    function title(job) {
+      const name = job.source_name || "vídeo";
+      try {
+        const url = new URL(name);
+        return url.hostname.replace(/^www\./, "") + url.pathname;
+      } catch {
+        return name;
+      }
+    }
+
+    function label(job) {
+      if (job.status === "queued") return "na fila";
+      if (job.status === "error") return "erro";
+      if (job.status === "done") return "pronto, " + (job.clip_done || 0) + " clipes";
+      if (!job.clip_total) return "baixando";
+      return "cortando " + (job.clip_done || 0) + " de " + job.clip_total;
     }
 
     async function api(path, options) {
-      const response = await fetch(path, { ...options, headers: { ...headers(), ...(options && options.headers) } });
+      const response = await fetch(path, options || {});
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.detail || response.statusText);
@@ -53,7 +77,7 @@
     }
 
     async function download(path, name) {
-      const response = await fetch(path, { headers: headers() });
+      const response = await fetch(path);
       if (!response.ok) throw new Error("não baixou " + name);
       const blob = await response.blob();
       const link = document.createElement("a");
@@ -64,19 +88,24 @@
     }
 
     function render(jobs) {
-      document.querySelector("#list").innerHTML = jobs.map((job) => {
+      const list = document.querySelector("#list");
+      if (!jobs.length) {
+        list.innerHTML = '<p class="hint">Nenhum VOD ainda.</p>';
+        return;
+      }
+      list.innerHTML = jobs.map((job) => {
         const clips = [];
         for (let i = 0; i < (job.clip_done || 0); i += 1) {
           const n = String(i).padStart(3, "0");
-          clips.push(`<button type="button" data-dl="/jobs/${job.id}/clips/${i}/video" data-name="${n}.mp4">${n}.mp4</button>`);
-          clips.push(`<button type="button" data-yt="/jobs/${job.id}/clips/${i}/youtube">Postar não listado</button>`);
+          clips.push(`<button type="button" data-dl="/jobs/${job.id}/clips/${i}/video" data-name="${n}.mp4">baixar ${n}</button>`);
+          clips.push(`<button type="button" data-yt="/jobs/${job.id}/clips/${i}/youtube">postar</button>`);
         }
-        return `<article><strong>${job.source_name || job.id}</strong><br>${job.status} ${job.clip_done || 0}/${job.clip_total || 0}${job.error ? `<div class="err">${job.error}</div>` : ""}<div>${clips.join(" ")}</div></article>`;
+        const error = job.error ? `<div class="err">${esc(job.error)}</div>` : "";
+        return `<article><strong>${esc(title(job))}</strong><br>${esc(label(job))}${error}<div>${clips.join(" ")}</div></article>`;
       }).join("");
     }
 
     async function refresh() {
-      if (tokenInput.value.trim().length < 16) return;
       try {
         const data = await api("/jobs");
         render(data.jobs);
@@ -84,6 +113,30 @@
         msg.textContent = error.message;
       }
     }
+
+    document.querySelector("#vod-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = document.querySelector("#vod");
+      const url = input.value.trim();
+      msg.textContent = "";
+      if (!url) { msg.textContent = "cole o link do VOD"; return; }
+      const button = document.querySelector("#fetch");
+      button.disabled = true;
+      try {
+        await api("/jobs/url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        input.value = "";
+        msg.textContent = "entrou na fila";
+        await refresh();
+      } catch (error) {
+        msg.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     document.querySelector("#send").addEventListener("click", async () => {
       const file = document.querySelector("#file").files[0];
@@ -100,22 +153,6 @@
         msg.textContent = error.message;
       } finally {
         document.querySelector("#send").disabled = false;
-      }
-    });
-
-    document.querySelector("#fetch").addEventListener("click", async () => {
-      const url = document.querySelector("#vod").value.trim();
-      msg.textContent = "";
-      if (!url) { msg.textContent = "cole o link do VOD"; return; }
-      document.querySelector("#fetch").disabled = true;
-      try {
-        await api("/jobs/url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
-        msg.textContent = "o VOD entrou na fila";
-        await refresh();
-      } catch (error) {
-        msg.textContent = error.message;
-      } finally {
-        document.querySelector("#fetch").disabled = false;
       }
     });
 
@@ -141,7 +178,7 @@
       msg.textContent = "enviando ao YouTube";
       try {
         const data = await api(postButton.dataset.yt, { method: "POST" });
-        msg.innerHTML = `postado, não listado: <a href="${data.url}" target="_blank" rel="noopener">${data.url}</a>`;
+        msg.innerHTML = `postado, não listado: <a href="${esc(data.url)}" target="_blank" rel="noopener">${esc(data.url)}</a>`;
       } catch (error) {
         msg.textContent = error.message;
       } finally {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hmac
 import os
 import re
@@ -30,6 +31,7 @@ data_dir = Path(os.environ.get("DATA_DIR", "/data"))
 async def _lifespan(_app: FastAPI):
     global store
     _require_token()
+    _require_basic()
     data_dir.mkdir(parents=True, exist_ok=True)
     store = Store(data_dir / "cortes.db")
     threading.Thread(target=run_forever, args=(store, data_dir), daemon=True).start()
@@ -46,11 +48,44 @@ def _require_token() -> str:
     return token
 
 
+def _require_basic() -> None:
+    user = os.environ.get("BASIC_USER", "")
+    password = os.environ.get("BASIC_PASSWORD", "")
+    if len(user) < 3 or len(password) < 16:
+        raise RuntimeError("defina BASIC_USER e BASIC_PASSWORD")
+
+
+def _same(supplied: str, expected: str) -> bool:
+    if not expected or len(supplied) != len(expected):
+        return False
+    return hmac.compare_digest(supplied, expected)
+
+
+def _basic_ok(authorization: str) -> bool:
+    if not authorization.startswith("Basic "):
+        return False
+    try:
+        decoded = base64.b64decode(authorization[6:].strip(), validate=True).decode()
+    except (ValueError, UnicodeDecodeError):
+        return False
+    user, sep, password = decoded.partition(":")
+    if not sep:
+        return False
+    return _same(user, os.environ.get("BASIC_USER", "")) and _same(password, os.environ.get("BASIC_PASSWORD", ""))
+
+
 def _auth(authorization: str | None = Header(default=None)) -> None:
-    expected = _require_token()
-    supplied = (authorization or "").removeprefix("Bearer ").strip()
-    if len(supplied) != len(expected) or not hmac.compare_digest(supplied, expected):
-        raise HTTPException(status_code=401, detail="token inválido")
+    header = authorization or ""
+    bearer = header.removeprefix("Bearer ").strip()
+    if header.startswith("Bearer ") and _same(bearer, _require_token()):
+        return
+    if _basic_ok(header):
+        return
+    raise HTTPException(
+        status_code=401,
+        detail="acesso negado",
+        headers={"WWW-Authenticate": 'Basic realm="cortes"'},
+    )
 
 
 def _job_or_404(job_id: str) -> dict:
@@ -68,7 +103,7 @@ def health() -> dict:
 
 
 @app.get("/", response_class=HTMLResponse)
-def index() -> str:
+def index(_auth_ok: None = Depends(_auth)) -> str:
     return (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
 
 
