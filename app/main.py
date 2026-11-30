@@ -12,7 +12,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from app import youtube
@@ -93,6 +93,38 @@ def youtube_callback(code: str = "", state: str = "", error: str = "") -> str:
     except RuntimeError as failure:
         return f"<p>{failure}</p>"
     return f"<p>YouTube conectado: {channel}. Pode fechar esta aba e postar o clipe.</p>"
+
+
+@app.get("/youtube/branding")
+def youtube_branding(_auth_ok: None = Depends(_auth)) -> dict:
+    try:
+        return youtube.channel_profile(data_dir)
+    except RuntimeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@app.post("/youtube/branding")
+def youtube_branding_update(payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -> dict:
+    try:
+        return youtube.update_channel(
+            data_dir,
+            description=str(payload.get("description") or ""),
+            keywords=str(payload.get("keywords") or ""),
+            country=str(payload.get("country") or "BR"),
+            language=str(payload.get("language") or "pt"),
+        )
+    except RuntimeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@app.post("/youtube/banner")
+async def youtube_banner(file: UploadFile, _auth_ok: None = Depends(_auth)) -> dict:
+    image = await file.read()
+    mime = file.content_type or "image/jpeg"
+    try:
+        return youtube.set_banner(data_dir, image, mime)
+    except RuntimeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @app.delete("/youtube/videos/{video_id}")

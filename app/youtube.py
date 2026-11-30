@@ -93,6 +93,105 @@ def finish_connect(data_dir: Path, code: str, state: str) -> str:
     return channel
 
 
+def channel_profile(data_dir: Path) -> dict:
+    item = _mine(data_dir)
+    branding = item.get("brandingSettings") or {}
+    channel = branding.get("channel") or {}
+    image = branding.get("image") or {}
+    snippet = item.get("snippet") or {}
+    return {
+        "id": item.get("id") or "",
+        "title": snippet.get("title") or "",
+        "description": channel.get("description") or "",
+        "keywords": channel.get("keywords") or "",
+        "country": channel.get("country") or "",
+        "defaultLanguage": channel.get("defaultLanguage") or "",
+        "banner": bool(image.get("bannerExternalUrl")),
+        "madeForKids": (item.get("status") or {}).get("madeForKids"),
+    }
+
+
+def update_channel(
+    data_dir: Path,
+    *,
+    description: str,
+    keywords: str,
+    country: str,
+    language: str,
+) -> dict:
+    item = _mine(data_dir)
+    branding = item.get("brandingSettings") or {}
+    current = branding.get("channel") or {}
+    channel = {
+        key: current[key]
+        for key in _CHANNEL_FIELDS
+        if current.get(key) not in (None, "")
+    }
+    channel["description"] = description.strip()[:1000]
+    channel["keywords"] = keywords.strip()[:500]
+    channel["country"] = country.strip()
+    channel["defaultLanguage"] = language.strip()
+    body: dict = {"id": item["id"], "brandingSettings": {"channel": channel}}
+    banner = (branding.get("image") or {}).get("bannerExternalUrl")
+    if banner:
+        body["brandingSettings"]["image"] = {"bannerExternalUrl": banner}
+    _request(
+        "https://www.googleapis.com/youtube/v3/channels?part=brandingSettings",
+        _access_token(data_dir),
+        method="PUT",
+        payload=body,
+    )
+    _request(
+        "https://www.googleapis.com/youtube/v3/channels?part=status",
+        _access_token(data_dir),
+        method="PUT",
+        payload={"id": item["id"], "status": {"selfDeclaredMadeForKids": False}},
+    )
+    return channel_profile(data_dir)
+
+
+def set_banner(data_dir: Path, image: bytes, mime: str) -> dict:
+    if mime not in {"image/jpeg", "image/png"}:
+        raise RuntimeError("o banner precisa ser JPEG ou PNG")
+    if not image or len(image) > 6_000_000:
+        raise RuntimeError("o banner passa de 6 MB")
+    uploaded = _upload_banner(_access_token(data_dir), image, mime)
+    url = uploaded.get("url")
+    if not url:
+        raise RuntimeError("YouTube não devolveu a URL do banner")
+    item = _mine(data_dir)
+    branding = item.get("brandingSettings") or {}
+    current = branding.get("channel") or {}
+    channel = {
+        key: current[key]
+        for key in _CHANNEL_FIELDS
+        if current.get(key) not in (None, "")
+    }
+    _request(
+        "https://www.googleapis.com/youtube/v3/channels?part=brandingSettings",
+        _access_token(data_dir),
+        method="PUT",
+        payload={
+            "id": item["id"],
+            "brandingSettings": {
+                "channel": channel,
+                "image": {"bannerExternalUrl": url},
+            },
+        },
+    )
+    return channel_profile(data_dir)
+
+
+_CHANNEL_FIELDS = (
+    "country",
+    "description",
+    "defaultLanguage",
+    "keywords",
+    "trackingAnalyticsAccountId",
+    "unsubscribedTrailer",
+)
+
+
 def remove(data_dir: Path, video_id: str) -> None:
     if not _VIDEO_ID.fullmatch(video_id):
         raise RuntimeError("id de vídeo inválido")
@@ -194,6 +293,60 @@ def _access_token(data_dir: Path) -> str:
     account["expires_at"] = time.time() + int(token.get("expires_in") or 3600) - 60
     _account_path(data_dir).write_text(json.dumps(account), encoding="utf-8")
     return account["access_token"]
+
+
+def _mine(data_dir: Path) -> dict:
+    payload = _request(
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet,brandingSettings,status&mine=true",
+        _access_token(data_dir),
+    )
+    items = payload.get("items") or []
+    if not items:
+        raise RuntimeError("essa conta Google não tem canal do YouTube")
+    return items[0]
+
+
+def _upload_banner(access: str, image: bytes, mime: str) -> dict:
+    boundary = "cortesBanner"
+    body = b"".join(
+        [
+            f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode(),
+            b"{}\r\n",
+            f"--{boundary}\r\nContent-Type: {mime}\r\n\r\n".encode(),
+            image,
+            f"\r\n--{boundary}--\r\n".encode(),
+        ]
+    )
+    request = urllib.request.Request(
+        "https://www.googleapis.com/upload/youtube/v3/channelBanners/insert?uploadType=multipart",
+        data=body,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {access}",
+            "Content-Type": f"multipart/related; boundary={boundary}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(_google_error(error)) from error
+
+
+def _request(url: str, access: str, *, method: str = "GET", payload: dict | None = None, timeout: int = 30) -> dict:
+    data = None if payload is None else json.dumps(payload).encode()
+    headers = {"Authorization": f"Bearer {access}"}
+    if data is not None:
+        headers["Content-Type"] = "application/json; charset=utf-8"
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read()
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(_google_error(error)) from error
+    if not raw:
+        return {}
+    return json.loads(raw)
 
 
 def _channel_name(access_token: str) -> str:
