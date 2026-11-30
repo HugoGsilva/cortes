@@ -210,7 +210,9 @@ def remove(data_dir: Path, video_id: str) -> None:
         raise RuntimeError(_google_error(error)) from error
 
 
-def publish(data_dir: Path, video: Path, title: str, description: str) -> dict:
+def publish(data_dir: Path, video: Path, title: str, description: str, *, privacy: str = "unlisted") -> dict:
+    if privacy not in {"public", "unlisted", "private"}:
+        raise RuntimeError("visibilidade inválida")
     access = _access_token(data_dir)
     body = json.dumps(
         {
@@ -220,7 +222,7 @@ def publish(data_dir: Path, video: Path, title: str, description: str) -> dict:
                 "categoryId": "22",
             },
             "status": {
-                "privacyStatus": "unlisted",
+                "privacyStatus": privacy,
                 "selfDeclaredMadeForKids": False,
             },
         }

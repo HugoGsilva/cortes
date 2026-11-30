@@ -16,9 +16,10 @@ from pathlib import Path
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
-from app import youtube
+from app import scheduler, twitch, youtube
 from app.ingest import vod_url
-from app.worker import Store, remove_job_files, run_forever
+from app.store import Store
+from app.worker import remove_job_files, run_forever
 
 _ID = re.compile(r"^[a-f0-9]{32}$")
 _SUFFIXES = {".mp4", ".mkv", ".mov", ".webm", ".m4v", ".ts"}
@@ -35,6 +36,7 @@ async def _lifespan(_app: FastAPI):
     data_dir.mkdir(parents=True, exist_ok=True)
     store = Store(data_dir / "cortes.db")
     threading.Thread(target=run_forever, args=(store, data_dir), daemon=True).start()
+    threading.Thread(target=scheduler.run_forever, args=(store, data_dir), daemon=True).start()
     yield
 
 
@@ -174,6 +176,9 @@ def youtube_delete(video_id: str, _auth_ok: None = Depends(_auth)) -> dict:
 
 @app.post("/jobs/{job_id}/clips/{index}/youtube")
 def youtube_post(job_id: str, index: int, _auth_ok: None = Depends(_auth)) -> dict:
+    job = _job_or_404(job_id)
+    if job.get("auto") and index == 0:
+        return _post_now(job)
     video = _clip_path(job_id, index, ".mp4")
     srt_path = video.with_suffix(".srt")
     script = srt_path.read_text(encoding="utf-8") if srt_path.is_file() else ""
@@ -185,6 +190,130 @@ def youtube_post(job_id: str, index: int, _auth_ok: None = Depends(_auth)) -> di
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
+def _post_now(job: dict) -> dict:
+    assert store is not None
+    if job["status"] != "done":
+        raise HTTPException(status_code=409, detail="esse clipe ainda não ficou pronto")
+    try:
+        return scheduler.post_job(store, data_dir, job)
+    except RuntimeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+def _auto_job(job_id: str) -> dict:
+    job = _job_or_404(job_id)
+    if not job.get("auto"):
+        raise HTTPException(status_code=400, detail="só clipes automáticos entram na agenda")
+    return job
+
+
+@app.post("/jobs/{job_id}/post-now")
+def post_now(job_id: str, _auth_ok: None = Depends(_auth)) -> dict:
+    return _post_now(_auto_job(job_id))
+
+
+@app.post("/jobs/{job_id}/skip")
+def skip_post(job_id: str, _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    _auto_job(job_id)
+    store.set_post(job_id, "skipped", error="tirado da agenda")
+    return {"ok": True}
+
+
+@app.post("/jobs/{job_id}/requeue")
+def requeue_post(job_id: str, _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    job = _auto_job(job_id)
+    if job.get("post_status") == "posted":
+        raise HTTPException(status_code=409, detail="esse clipe já foi postado")
+    store.set_post(job_id, "pending")
+    return {"ok": True}
+
+
+@app.get("/schedule")
+def get_schedule(_auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    return scheduler.schedule(store, data_dir)
+
+
+@app.post("/schedule")
+def set_schedule(payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    store.set_setting("posting_paused", "1" if payload.get("paused") else "0")
+    return scheduler.schedule(store, data_dir)
+
+
+def _limits(payload: dict, current: dict | None = None) -> tuple[int, int]:
+    base = current or {"per_day": 3, "min_views": 50}
+    try:
+        per_day = int(payload.get("per_day", base["per_day"]))
+        min_views = int(payload.get("min_views", base["min_views"]))
+    except (TypeError, ValueError) as error:
+        raise HTTPException(status_code=400, detail="use números inteiros") from error
+    if not 0 <= per_day <= 20:
+        raise HTTPException(status_code=400, detail="clipes por dia vai de 0 a 20")
+    if not 0 <= min_views <= 10_000_000:
+        raise HTTPException(status_code=400, detail="mínimo de views inválido")
+    return per_day, min_views
+
+
+def _channel_or_404(name: str) -> dict:
+    assert store is not None
+    try:
+        login = twitch.channel_name(name)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail="canal não encontrado") from error
+    channel = store.get_channel(login)
+    if channel is None:
+        raise HTTPException(status_code=404, detail="canal não encontrado")
+    return channel
+
+
+@app.get("/channels")
+def list_channels(_auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    return {"channels": store.list_channels()}
+
+
+@app.post("/channels", status_code=201)
+def add_channel(payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    try:
+        name = twitch.channel_name(str(payload.get("name") or ""))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    per_day, min_views = _limits(payload)
+    if not store.add_channel(name, per_day, min_views):
+        raise HTTPException(status_code=409, detail="esse canal já está vinculado")
+    return store.get_channel(name) or {}
+
+
+@app.patch("/channels/{name}")
+def update_channel(name: str, payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    channel = _channel_or_404(name)
+    per_day, min_views = _limits(payload, channel)
+    enabled = bool(payload.get("enabled", channel["enabled"]))
+    store.update_channel(channel["name"], enabled=enabled, per_day=per_day, min_views=min_views)
+    return store.get_channel(channel["name"]) or {}
+
+
+@app.delete("/channels/{name}")
+def delete_channel(name: str, _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    channel = _channel_or_404(name)
+    store.delete_channel(channel["name"])
+    return {"ok": True}
+
+
+@app.post("/channels/{name}/check")
+def check_channel(name: str, _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    channel = _channel_or_404(name)
+    found = scheduler.check_channel(store, data_dir, channel["name"])
+    return {"found": found, "channel": store.get_channel(channel["name"])}
+
+
 @app.get("/jobs")
 def list_jobs(_auth_ok: None = Depends(_auth)) -> dict:
     assert store is not None
@@ -194,7 +323,7 @@ def list_jobs(_auth_ok: None = Depends(_auth)) -> dict:
 @app.post("/jobs/url", status_code=202)
 def create_url_job(payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -> dict:
     assert store is not None
-    if store.active_count() >= 1:
+    if store.active_count(manual_only=True) >= 1:
         raise HTTPException(status_code=429, detail="já tem um vídeo na fila; espere este terminar")
     try:
         url = vod_url(str(payload.get("url") or ""))
@@ -211,7 +340,7 @@ def create_url_job(payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -
 @app.post("/jobs", status_code=202)
 async def create_job(file: UploadFile, _auth_ok: None = Depends(_auth)) -> dict:
     assert store is not None
-    if store.active_count() >= 1:
+    if store.active_count(manual_only=True) >= 1:
         raise HTTPException(status_code=429, detail="já tem um vídeo na fila; espere este terminar")
     job_id = uuid.uuid4().hex
     folder = data_dir / "jobs" / job_id

@@ -3,125 +3,14 @@
 from __future__ import annotations
 
 import os
-import sqlite3
-import threading
 import time
-from contextlib import contextmanager
 from pathlib import Path
 
 from app.caption import transcribe, write_ass, write_srt
 from app.ingest import download_vod
 from app.media import detect_silences, encode_clip, extract_wav, probe
+from app.store import Store
 from app.windows import plan_windows
-
-
-class Store:
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self.lock = threading.Lock()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with self._conn() as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS jobs (
-                    id TEXT PRIMARY KEY,
-                    status TEXT NOT NULL,
-                    error TEXT,
-                    created_at REAL NOT NULL,
-                    source_name TEXT,
-                    duration REAL,
-                    clip_total INTEGER DEFAULT 0,
-                    clip_done INTEGER DEFAULT 0
-                )
-                """
-            )
-
-    def insert(self, job_id: str, source_name: str) -> None:
-        with self.lock, self._conn() as conn:
-            conn.execute(
-                "INSERT INTO jobs (id, status, created_at, source_name) VALUES (?, 'queued', ?, ?)",
-                (job_id, time.time(), source_name),
-            )
-
-    def active_count(self) -> int:
-        with self.lock, self._conn() as conn:
-            row = conn.execute(
-                "SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued', 'running')"
-            ).fetchone()
-        return int(row["n"])
-
-    def list_jobs(self, limit: int = 20) -> list[dict]:
-        with self.lock, self._conn() as conn:
-            rows = conn.execute(
-                "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
-        return [dict(row) for row in rows]
-
-    def get(self, job_id: str) -> dict | None:
-        with self.lock, self._conn() as conn:
-            row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
-        return dict(row) if row else None
-
-    def claim(self) -> dict | None:
-        with self.lock, self._conn() as conn:
-            row = conn.execute(
-                "SELECT * FROM jobs WHERE status = 'queued' ORDER BY created_at LIMIT 1"
-            ).fetchone()
-            if row is None:
-                return None
-            conn.execute("UPDATE jobs SET status = 'running', error = NULL WHERE id = ?", (row["id"],))
-        return dict(row)
-
-    def progress(self, job_id: str, done: int, total: int, duration: float) -> None:
-        with self.lock, self._conn() as conn:
-            conn.execute(
-                "UPDATE jobs SET clip_done = ?, clip_total = ?, duration = ? WHERE id = ?",
-                (done, total, duration, job_id),
-            )
-
-    def finish(self, job_id: str, total: int) -> None:
-        with self.lock, self._conn() as conn:
-            conn.execute(
-                "UPDATE jobs SET status = 'done', clip_done = ?, clip_total = ?, error = NULL WHERE id = ?",
-                (total, total, job_id),
-            )
-
-    def fail(self, job_id: str, message: str) -> None:
-        with self.lock, self._conn() as conn:
-            conn.execute(
-                "UPDATE jobs SET status = 'error', error = ? WHERE id = ?",
-                (message[:500], job_id),
-            )
-
-    def delete(self, job_id: str) -> None:
-        with self.lock, self._conn() as conn:
-            conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
-
-    def interrupt_running(self) -> None:
-        with self.lock, self._conn() as conn:
-            conn.execute(
-                "UPDATE jobs SET status = 'error', error = 'interrompido pelo reinício' WHERE status = 'running'"
-            )
-
-    def expired(self, older_than: float) -> list[str]:
-        cutoff = time.time() - older_than
-        with self.lock, self._conn() as conn:
-            rows = conn.execute(
-                "SELECT id FROM jobs WHERE created_at < ? AND status IN ('done', 'error')",
-                (cutoff,),
-            ).fetchall()
-        return [row["id"] for row in rows]
-
-    @contextmanager
-    def _conn(self):
-        conn = sqlite3.connect(self.path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        try:
-            yield conn
-            conn.commit()
-        finally:
-            conn.close()
 
 
 def run_forever(store: Store, data_dir: Path) -> None:

@@ -4,67 +4,289 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cortes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Martian+Mono:wght@400;600&display=swap" rel="stylesheet">
   <style>
-    :root { color-scheme: dark; }
-    body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 40rem; padding: 1.5rem; background: #14120e; color: #f4efe6; }
-    h1 { font-size: 1.4rem; margin: 0 0 0.4rem; }
-    p, .hint { color: #c9bfb0; }
-    label { display: block; margin: 0 0 0.4rem; }
-    input, button { font: inherit; }
-    input[type="url"], input[type="file"] { width: 100%; box-sizing: border-box; }
-    button, .link { background: #e6c27a; color: #1a140c; border: 0; padding: 0.55rem 0.9rem; cursor: pointer; }
-    button.quiet, .link { background: transparent; color: #e6c27a; padding-left: 0; }
-    button:disabled { opacity: 0.5; }
-    form { display: flex; gap: 0.6rem; align-items: center; }
-    form input { flex: 1; }
-    article { border-top: 1px solid #3a342c; padding: 0.8rem 0; }
-    .err { color: #ffb4a8; }
-    a { color: #e6c27a; }
-    details { margin-top: 1.2rem; }
+    :root {
+      color-scheme: light dark;
+      --paper: #eef0f3;
+      --sheet: #ffffff;
+      --ink: #14171c;
+      --muted: #5d6573;
+      --rule: #d6dae1;
+      --signal: #2747ff;
+      --signal-ink: #ffffff;
+      --air: #e5372b;
+      --ok: #1f8a5b;
+      --warn: #b86a00;
+      --radius: 10px;
+      --display: "Archivo", system-ui, sans-serif;
+      --mono: "Martian Mono", ui-monospace, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #0f1217;
+        --sheet: #181c23;
+        --ink: #e9ecf2;
+        --muted: #949cab;
+        --rule: #2a303b;
+        --signal: #6c82ff;
+        --signal-ink: #0b0e14;
+        --air: #ff5a4e;
+        --ok: #3cc58a;
+        --warn: #f0a640;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 15px/1.45 var(--display);
+      font-variation-settings: "wdth" 100;
+    }
+    .wrap { max-width: 60rem; margin: 0 auto; padding: 0 16px 4rem; }
+    a { color: var(--signal); }
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+    /* topo */
+    header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; padding: 1.4rem 0 1rem; }
+    .brand {
+      font-weight: 800; font-size: 1.6rem; letter-spacing: -0.02em; margin: 0;
+      font-variation-settings: "wdth" 125;
+    }
+    .brand span { color: var(--air); }
+    .status { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      border: 1px solid var(--rule); background: var(--sheet); border-radius: 99px;
+      padding: 0.3rem 0.75rem; font-size: 0.82rem; color: var(--muted);
+    }
+    .chip b { color: var(--ink); font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+    .dot.on { background: var(--ok); }
+    .dot.air { background: var(--air); }
+    button.chip { cursor: pointer; }
+
+    nav { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+    nav button {
+      background: none; border: 0; border-bottom: 3px solid transparent;
+      padding: 0.7rem 0.9rem; cursor: pointer; color: var(--muted); font-weight: 600; white-space: nowrap;
+    }
+    nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+    nav .count { font-family: var(--mono); font-size: 0.72rem; margin-left: 0.3rem; color: var(--muted); }
+
+    section[hidden] { display: none; }
+    section { padding-top: 1.5rem; }
+    h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 2rem 0 0.75rem; font-weight: 600; }
+    h2:first-child { margin-top: 0; }
+    .hint { color: var(--muted); margin: 0.25rem 0 0; }
+    .empty { border: 1px dashed var(--rule); border-radius: var(--radius); padding: 1.5rem; color: var(--muted); text-align: center; }
+
+    /* controles */
+    .btn {
+      background: var(--signal); color: var(--signal-ink); border: 0; border-radius: 8px;
+      padding: 0.55rem 0.95rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--rule); }
+    .btn.danger { background: transparent; color: var(--air); border: 1px solid var(--rule); }
+    .btn.small { padding: 0.3rem 0.6rem; font-size: 0.82rem; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    input[type="text"], input[type="url"], input[type="number"] {
+      background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 0.5rem 0.65rem; min-width: 0;
+    }
+    input[type="number"] { width: 5.5rem; font-family: var(--mono); font-size: 0.85rem; }
+    label.field { display: grid; gap: 0.25rem; font-size: 0.78rem; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+    .grow { flex: 1 1 14rem; }
+    .grow input { width: 100%; }
+
+    /* agenda: a grade */
+    .onair {
+      display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1.5rem; align-items: end;
+      background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.25rem 1.4rem;
+    }
+    .onair .label { grid-column: 1 / -1; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); display: flex; align-items: center; gap: 0.5rem; }
+    .countdown { font-family: var(--mono); font-weight: 600; font-size: clamp(2.2rem, 8vw, 3.6rem); letter-spacing: -0.04em; line-height: 1; }
+    .onair .what { color: var(--muted); padding-bottom: 0.35rem; }
+    .onair .what b { color: var(--ink); font-weight: 600; }
+
+    .grade { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+    .slot {
+      display: grid; grid-template-columns: 5.2rem 4.5rem 1fr auto; gap: 1rem; align-items: center;
+      padding: 0.85rem 0; border-bottom: 1px solid var(--rule);
+    }
+    .slot time { font-family: var(--mono); font-size: 1.05rem; font-weight: 600; line-height: 1.2; }
+    .slot time small { display: block; font-size: 0.68rem; font-weight: 400; color: var(--muted); }
+    .slot:first-child time { color: var(--air); }
+    .frame {
+      width: 4.5rem; aspect-ratio: 9 / 16; border-radius: 6px; overflow: hidden; background: var(--rule);
+      position: relative;
+    }
+    .frame video { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+    .frame .play {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+      width: 1.9rem; height: 1.9rem; border-radius: 50%; background: rgb(0 0 0 / 0.55); color: #fff;
+      display: grid; place-items: center; font-size: 0.7rem;
+    }
+    .frame.playing .play { display: none; }
+    .slot .title { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+    .meta { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; font-size: 0.82rem; color: var(--muted); margin-top: 0.25rem; }
+    .meta .views { font-family: var(--mono); font-size: 0.75rem; }
+    .tag { font-weight: 600; color: var(--ink); }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: end; }
+    .err { color: var(--air); font-size: 0.85rem; margin-top: 0.25rem; overflow-wrap: anywhere; }
+    .ok { color: var(--ok); }
+
+    /* canais */
+    .channels { display: grid; gap: 0.6rem; }
+    .channel {
+      background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius);
+      padding: 0.9rem 1rem; display: grid; grid-template-columns: 1fr auto; gap: 0.75rem 1rem; align-items: center;
+    }
+    .channel.off { opacity: 0.6; }
+    .channel .name { font-weight: 700; font-size: 1.1rem; font-variation-settings: "wdth" 112; }
+    .channel .name a { color: inherit; text-decoration: none; }
+    .channel .controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+    .switch { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; font-size: 0.85rem; color: var(--muted); }
+    .switch input { accent-color: var(--signal); width: 1.05rem; height: 1.05rem; }
+
+    /* fila */
+    .job { border-bottom: 1px solid var(--rule); padding: 0.9rem 0; }
+    .job-head { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: baseline; justify-content: space-between; }
+    .job-head .title { font-weight: 600; overflow-wrap: anywhere; }
+    .state { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+    .state.running { color: var(--signal); }
+    .state.error { color: var(--air); }
+    .state.done { color: var(--ok); }
+    .bar { height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; margin-top: 0.5rem; }
+    .bar i { display: block; height: 100%; background: var(--signal); transition: width 0.4s; }
+    .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.75rem; margin-top: 0.8rem; }
+    .clip { display: grid; gap: 0.35rem; }
+    .clip .frame { width: 100%; }
+    .clip .frame button {
+      position: absolute; inset: 0; border: 0; background: transparent; cursor: pointer;
+      font-family: var(--mono); font-size: 0.8rem; color: var(--muted);
+    }
+    .clip .actions { justify-content: start; }
+
+    .card { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
+    .card + .card { margin-top: 0.75rem; }
+
+    #toast {
+      position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); max-width: calc(100% - 32px);
+      background: var(--ink); color: var(--paper); padding: 0.6rem 1rem; border-radius: 8px; font-size: 0.9rem;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    #toast.show { opacity: 1; pointer-events: auto; }
+
+    @media (max-width: 560px) {
+      .status { margin-left: 0; width: 100%; flex-wrap: nowrap; gap: 0.4rem; }
+      .chip { font-size: 0.74rem; padding: 0.28rem 0.6rem; min-width: 0; }
+      .chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .slot { grid-template-columns: 4.2rem 3.4rem 1fr; }
+      .slot .frame { width: 3.4rem; }
+      .slot .actions { grid-column: 3; justify-content: start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
   </style>
 </head>
 <body>
-  <h1>Cortes</h1>
-  <p>Cole o link de um VOD seu, já encerrado. Twitch, YouTube ou Kick. Um por vez.</p>
-  <label for="vod">Link do VOD</label>
-  <form id="vod-form">
-    <input id="vod" type="url" placeholder="https://..." autofocus>
-    <button id="fetch" type="submit">Cortar</button>
-  </form>
-  <p id="msg" role="status"></p>
-  <div id="list"></div>
-  <details>
-    <summary>Arquivo ou YouTube</summary>
-    <label for="file">Enviar um arquivo do computador</label>
-    <input id="file" type="file" accept="video/*">
-    <button id="send" type="button">Enviar arquivo</button>
-    <button id="youtube" class="quiet" type="button">Conectar YouTube</button>
-  </details>
+  <div class="wrap">
+    <header>
+      <h1 class="brand">Cortes<span>.</span></h1>
+      <div class="status">
+        <span class="chip" id="yt-chip"><span class="dot"></span><span>YouTube…</span></span>
+        <button class="chip" id="pause-chip" type="button"><span class="dot"></span><span>Postagem…</span></button>
+      </div>
+    </header>
+
+    <nav role="tablist">
+      <button role="tab" data-tab="agenda" aria-selected="true">Agenda<span class="count" id="n-agenda"></span></button>
+      <button role="tab" data-tab="canais" aria-selected="false">Canais<span class="count" id="n-canais"></span></button>
+      <button role="tab" data-tab="fila" aria-selected="false">Fila<span class="count" id="n-fila"></span></button>
+      <button role="tab" data-tab="enviar" aria-selected="false">Enviar VOD</button>
+    </nav>
+
+    <section id="tab-agenda">
+      <div class="onair" id="onair"></div>
+      <h2>Na grade</h2>
+      <ol class="grade" id="grade"></ol>
+      <h2>Postados</h2>
+      <ol class="grade" id="recent"></ol>
+    </section>
+
+    <section id="tab-canais" hidden>
+      <form class="card" id="add-channel">
+        <div class="row">
+          <label class="field grow">Canal da Twitch
+            <input id="ch-name" type="text" placeholder="nome ou twitch.tv/nome" autocomplete="off" required>
+          </label>
+          <label class="field">Clipes por dia
+            <input id="ch-per-day" type="number" min="0" max="20" value="3">
+          </label>
+          <label class="field">Mínimo de views
+            <input id="ch-min-views" type="number" min="0" value="50">
+          </label>
+          <button class="btn" type="submit">Vincular canal</button>
+        </div>
+        <p class="hint">A cada hora o sistema pega os clipes mais vistos das últimas 24h, legenda, deixa vertical e põe na grade.</p>
+      </form>
+      <h2>Vinculados</h2>
+      <div class="channels" id="channels"></div>
+    </section>
+
+    <section id="tab-fila" hidden>
+      <div id="jobs"></div>
+    </section>
+
+    <section id="tab-enviar" hidden>
+      <form class="card" id="vod-form">
+        <div class="row">
+          <label class="field grow">Link de um VOD encerrado (Twitch, YouTube ou Kick)
+            <input id="vod" type="url" placeholder="https://www.twitch.tv/videos/…">
+          </label>
+          <button class="btn" id="fetch" type="submit">Cortar VOD</button>
+        </div>
+        <p class="hint">Corta em janelas de ~50s nas pausas. Os clipes ficam na Fila por 48h para baixar ou postar à mão.</p>
+      </form>
+      <div class="card">
+        <div class="row">
+          <label class="field grow">Ou envie um arquivo do computador
+            <input id="file" type="file" accept="video/*">
+          </label>
+          <button class="btn ghost" id="send" type="button">Enviar arquivo</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="align-items:center">
+          <div class="grow"><b>Conta do YouTube</b><p class="hint" id="yt-detail">—</p></div>
+          <button class="btn ghost" id="youtube" type="button">Conectar YouTube</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
   <script>
-    const msg = document.querySelector("#msg");
+    const $ = (sel) => document.querySelector(sel);
+    const state = { tab: "agenda", schedule: null, jobs: [], channels: [], rendered: {} };
 
     function esc(value) {
-      return String(value).replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[char]));
+      return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    function title(job) {
-      const name = job.source_name || "vídeo";
-      try {
-        const url = new URL(name);
-        return url.hostname.replace(/^www\./, "") + url.pathname;
-      } catch {
-        return name;
-      }
-    }
-
-    function label(job) {
-      if (job.status === "queued") return "na fila";
-      if (job.status === "error") return "erro";
-      if (job.status === "done") return "pronto, " + (job.clip_done || 0) + " clipes";
-      if (!job.clip_total) return "baixando";
-      return "cortando " + (job.clip_done || 0) + " de " + job.clip_total;
+    let toastTimer;
+    function toast(text, html) {
+      const el = $("#toast");
+      if (html) el.innerHTML = html; else el.textContent = text;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 5000);
     }
 
     async function api(path, options) {
@@ -75,119 +297,378 @@
       }
       return response.json();
     }
+    const send = (path, method, body) => api(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    function tz() { return state.schedule?.settings?.timezone || "America/Sao_Paulo"; }
+    function clock(ts) {
+      return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: tz() }).format(ts * 1000);
+    }
+    function day(ts) {
+      const fmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: tz() });
+      const today = fmt.format(Date.now());
+      const tomorrow = fmt.format(Date.now() + 86400000);
+      const value = fmt.format(ts * 1000);
+      return value === today ? "hoje" : value === tomorrow ? "amanhã" : value;
+    }
+    function ago(ts) {
+      if (!ts) return "nunca";
+      const min = Math.round((Date.now() / 1000 - ts) / 60);
+      if (min < 1) return "agora";
+      if (min < 60) return `há ${min} min`;
+      const h = Math.round(min / 60);
+      return h < 48 ? `há ${h} h` : `há ${Math.round(h / 24)} dias`;
+    }
+    function views(n) { return new Intl.NumberFormat("pt-BR", { notation: "compact" }).format(n || 0) + " views"; }
+    function clipSrc(job, i) { return `/jobs/${job.id}/clips/${i || 0}/video`; }
+
+    function swap(key, el, html) {
+      if (state.rendered[key] === html) return;
+      state.rendered[key] = html;
+      el.innerHTML = html;
+    }
+
+    /* ---------- agenda ---------- */
+
+    function renderSchedule() {
+      const s = state.schedule;
+      if (!s) return;
+      const yt = s.youtube;
+      $("#yt-chip").innerHTML = yt.connected
+        ? `<span class="dot on"></span><span>YouTube <b>${esc(yt.channel)}</b></span>`
+        : `<span class="dot air"></span><span>YouTube <b>desconectado</b></span>`;
+      $("#yt-detail").textContent = yt.connected ? `Conectado: ${yt.channel}` : (yt.configured ? "Nenhuma conta conectada" : "Falta configurar o OAuth no servidor");
+      $("#youtube").textContent = yt.connected ? "Reconectar YouTube" : "Conectar YouTube";
+      $("#pause-chip").innerHTML = s.paused
+        ? `<span class="dot"></span><span>Postagem <b>pausada</b> · retomar</span>`
+        : `<span class="dot on"></span><span>Postagem <b>ativa</b> · pausar</span>`;
+      $("#n-agenda").textContent = s.queue.length || "";
+
+      const grade = s.queue.map((job) => `
+        <li class="slot">
+          <time>${esc(clock(job.eta))}<small>${esc(day(job.eta))}</small></time>
+          <div class="frame"><video src="${clipSrc(job)}#t=1" preload="metadata" playsinline data-toggle aria-label="Tocar clipe"></video><span class="play">▶</span></div>
+          <div>
+            <div class="title">${esc(job.source_name)}</div>
+            <div class="meta"><span class="tag">${esc(job.channel)}</span><span class="views">${views(job.views)}</span></div>
+          </div>
+          <div class="actions">
+            <button class="btn small" data-post="${job.id}" type="button">Postar agora</button>
+            <button class="btn small ghost" data-skip="${job.id}" type="button">Tirar da grade</button>
+          </div>
+        </li>`).join("");
+      swap("grade", $("#grade"), grade || `<li class="empty">Grade vazia. Vincule canais na aba Canais e os clipes do dia aparecem aqui.</li>`);
+
+      const recent = s.recent.map((job) => {
+        const posted = job.post_status === "posted";
+        return `
+        <li class="slot">
+          <time>${job.posted_at ? esc(clock(job.posted_at)) : "—"}<small>${job.posted_at ? esc(day(job.posted_at)) : ""}</small></time>
+          <div class="frame"></div>
+          <div>
+            <div class="title">${esc(job.source_name)}</div>
+            <div class="meta">
+              ${job.channel ? `<span class="tag">${esc(job.channel)}</span>` : ""}
+              ${posted ? `<a href="${esc(job.youtube_url)}" target="_blank" rel="noopener">abrir no YouTube</a>` : ""}
+            </div>
+            ${posted ? "" : `<div class="err">${esc(job.post_error || "falhou")}</div>`}
+          </div>
+          <div class="actions">${posted ? `<span class="ok">postado</span>` : `<button class="btn small ghost" data-requeue="${job.id}" type="button">Voltar para a grade</button>`}</div>
+        </li>`;
+      }).join("");
+      swap("recent", $("#recent"), recent || `<li class="empty">Nada postado ainda.</li>`);
+      tickCountdown();
+    }
+
+    function tickCountdown() {
+      const s = state.schedule;
+      if (!s) return;
+      const next = s.queue[0];
+      let html;
+      if (!s.youtube.connected) {
+        html = `<div class="label"><span class="dot air"></span>Fora do ar</div><div class="countdown">--:--</div><div class="what">Conecte o YouTube na aba Enviar VOD para a grade começar a postar.</div>`;
+      } else if (s.paused) {
+        html = `<div class="label"><span class="dot"></span>Pausado</div><div class="countdown">--:--</div><div class="what">Nada sobe até você retomar a postagem.</div>`;
+      } else if (!next) {
+        html = `<div class="label"><span class="dot"></span>Sem clipe na grade</div><div class="countdown">--:--</div><div class="what">1 post a cada ${s.settings.interval_minutes} min, das ${s.settings.start_hour}h às ${s.settings.end_hour}h.</div>`;
+      } else {
+        const left = Math.max(0, Math.round(next.eta - Date.now() / 1000));
+        const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), sec = left % 60;
+        const text = (h ? String(h).padStart(2, "0") + ":" : "") + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+        html = `<div class="label"><span class="dot air"></span>Próximo post · ${esc(clock(next.eta))}</div><div class="countdown">${left ? text : "agora"}</div><div class="what"><b>${esc(next.source_name)}</b> · ${esc(next.channel)}</div>`;
+      }
+      swap("onair", $("#onair"), html);
+    }
+
+    /* ---------- canais ---------- */
+
+    function renderChannels() {
+      $("#n-canais").textContent = state.channels.length || "";
+      const html = state.channels.map((ch) => {
+        let last = `checado ${ago(ch.last_checked)}`;
+        if (ch.last_checked && ch.last_found != null) last += ` · ${ch.last_found} novo${ch.last_found === 1 ? "" : "s"}`;
+        return `
+        <div class="channel ${ch.enabled ? "" : "off"}" data-channel="${esc(ch.name)}">
+          <div>
+            <div class="name"><a href="https://www.twitch.tv/${esc(ch.name)}" target="_blank" rel="noopener">${esc(ch.name)}</a></div>
+            <div class="meta">${esc(last)}</div>
+            ${ch.last_error ? `<div class="err">${esc(ch.last_error)}</div>` : ""}
+          </div>
+          <label class="switch"><input type="checkbox" data-field="enabled" ${ch.enabled ? "checked" : ""}> ativo</label>
+          <div class="controls">
+            <label class="field">Clipes por dia<input type="number" min="0" max="20" data-field="per_day" value="${ch.per_day}"></label>
+            <label class="field">Mínimo de views<input type="number" min="0" data-field="min_views" value="${ch.min_views}"></label>
+            <button class="btn small ghost" data-check type="button">Buscar agora</button>
+            <button class="btn small danger" data-remove type="button">Desvincular</button>
+          </div>
+        </div>`;
+      }).join("");
+      swap("channels", $("#channels"), html || `<div class="empty">Nenhum canal vinculado. Digite o nome de um canal da Twitch acima.</div>`);
+    }
+
+    /* ---------- fila ---------- */
+
+    function jobState(job) {
+      if (job.status === "queued") return ["na fila", ""];
+      if (job.status === "error") return ["erro", "error"];
+      if (job.status === "done") {
+        if (job.auto) {
+          const post = { pending: "pronto · na grade", posted: "postado", failed: "falhou ao postar", skipped: "fora da grade" }[job.post_status] || "pronto";
+          return [post, "done"];
+        }
+        return [`pronto · ${job.clip_done || 0} clipes`, "done"];
+      }
+      if (!job.clip_total) return ["baixando", "running"];
+      return [`cortando ${job.clip_done || 0}/${job.clip_total}`, "running"];
+    }
+
+    function jobTitle(job) {
+      const name = job.source_name || "vídeo";
+      try { const u = new URL(name); return u.hostname.replace(/^www\./, "") + u.pathname; } catch { return name; }
+    }
+
+    function renderJobs() {
+      const active = state.jobs.filter((j) => j.status === "queued" || j.status === "running").length;
+      $("#n-fila").textContent = active || "";
+      const html = state.jobs.map((job) => {
+        const [label, cls] = jobState(job);
+        const pct = job.clip_total ? Math.round(100 * (job.clip_done || 0) / job.clip_total) : 0;
+        const bar = job.status === "running" ? `<div class="bar"><i style="width:${pct}%"></i></div>` : "";
+        let clips = "";
+        if (!job.auto && job.clip_done) {
+          const items = [];
+          for (let i = 0; i < job.clip_done; i += 1) {
+            const n = String(i).padStart(3, "0");
+            items.push(`
+              <div class="clip">
+                <div class="frame"><button type="button" data-play="${clipSrc(job, i)}">${n} ▶</button></div>
+                <div class="actions">
+                  <button class="btn small ghost" data-dl="${clipSrc(job, i)}" data-name="${n}.mp4" type="button">Baixar</button>
+                  <button class="btn small ghost" data-yt="/jobs/${job.id}/clips/${i}/youtube" type="button">Postar</button>
+                </div>
+              </div>`);
+          }
+          clips = `<div class="clips">${items.join("")}</div>`;
+        }
+        const extra = job.auto ? `<span class="tag">${esc(job.channel)}</span> <span class="views">${views(job.views)}</span>` : "";
+        const remove = job.status === "done" || job.status === "error"
+          ? `<button class="btn small danger" data-del="${job.id}" type="button">Apagar</button>` : "";
+        return `
+          <div class="job">
+            <div class="job-head">
+              <div><div class="title">${esc(jobTitle(job))}</div><div class="meta">${extra}</div></div>
+              <div class="actions"><span class="state ${cls}">${esc(label)}</span>${remove}</div>
+            </div>
+            ${job.error ? `<div class="err">${esc(job.error)}</div>` : ""}
+            ${bar}${clips}
+          </div>`;
+      }).join("");
+      swap("jobs", $("#jobs"), html || `<div class="empty">Fila vazia.</div>`);
+    }
+
+    /* ---------- dados ---------- */
+
+    async function loadSchedule() {
+      try { state.schedule = await api("/schedule"); renderSchedule(); } catch (e) { toast(e.message); }
+    }
+    async function loadChannels() {
+      try { state.channels = (await api("/channels")).channels; renderChannels(); } catch (e) { toast(e.message); }
+    }
+    async function loadJobs() {
+      try { state.jobs = (await api("/jobs")).jobs; renderJobs(); } catch (e) { toast(e.message); }
+    }
+    function refresh() {
+      loadSchedule();
+      if (state.tab === "canais") loadChannels();
+      if (state.tab === "fila" || state.tab === "enviar") loadJobs();
+    }
+
+    function showTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+      document.querySelectorAll("section").forEach((s) => { s.hidden = s.id !== `tab-${tab}`; });
+      try { localStorage.setItem("cortes-tab", tab); } catch {}
+      refresh();
+    }
+
+    /* ---------- ações ---------- */
+
+    async function busy(button, work) {
+      if (button) button.disabled = true;
+      try { await work(); } catch (e) { toast(e.message); } finally { if (button) button.disabled = false; }
+    }
+
+    async function postNow(path, button) {
+      await busy(button, async () => {
+        toast("Enviando ao YouTube…");
+        const data = await api(path, { method: "POST" });
+        toast("", `Postado: <a href="${esc(data.url)}" target="_blank" rel="noopener">${esc(data.url)}</a>`);
+        loadSchedule();
+      });
+    }
 
     async function download(path, name) {
       const response = await fetch(path);
       if (!response.ok) throw new Error("não baixou " + name);
-      const blob = await response.blob();
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
+      link.href = URL.createObjectURL(await response.blob());
       link.download = name;
       link.click();
       URL.revokeObjectURL(link.href);
     }
 
-    function render(jobs) {
-      const list = document.querySelector("#list");
-      if (!jobs.length) {
-        list.innerHTML = '<p class="hint">Nenhum VOD ainda.</p>';
+    document.querySelector("nav").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tab]");
+      if (b) showTab(b.dataset.tab);
+    });
+
+    for (const type of ["play", "pause", "ended"]) {
+      $("#grade").addEventListener(type, (e) => {
+        e.target.parentElement?.classList.toggle("playing", type === "play");
+      }, true);
+    }
+
+    $("#pause-chip").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      state.schedule = await send("/schedule", "POST", { paused: !state.schedule?.paused });
+      renderSchedule();
+      toast(state.schedule.paused ? "Postagem pausada" : "Postagem retomada");
+    }));
+
+    $("#tab-agenda").addEventListener("click", (e) => {
+      const video = e.target.closest("[data-toggle]");
+      if (video) {
+        document.querySelectorAll("#grade video").forEach((v) => { if (v !== video) v.pause(); });
+        if (video.paused) video.play(); else video.pause();
         return;
       }
-      list.innerHTML = jobs.map((job) => {
-        const clips = [];
-        for (let i = 0; i < (job.clip_done || 0); i += 1) {
-          const n = String(i).padStart(3, "0");
-          clips.push(`<button type="button" data-dl="/jobs/${job.id}/clips/${i}/video" data-name="${n}.mp4">baixar ${n}</button>`);
-          clips.push(`<button type="button" data-yt="/jobs/${job.id}/clips/${i}/youtube">postar</button>`);
-        }
-        const error = job.error ? `<div class="err">${esc(job.error)}</div>` : "";
-        return `<article><strong>${esc(title(job))}</strong><br>${esc(label(job))}${error}<div>${clips.join(" ")}</div></article>`;
-      }).join("");
-    }
+      const post = e.target.closest("[data-post]");
+      if (post) return postNow(`/jobs/${post.dataset.post}/post-now`, post);
+      const skip = e.target.closest("[data-skip]");
+      if (skip) return busy(skip, async () => { await send(`/jobs/${skip.dataset.skip}/skip`, "POST"); toast("Tirado da grade"); loadSchedule(); });
+      const back = e.target.closest("[data-requeue]");
+      if (back) return busy(back, async () => { await send(`/jobs/${back.dataset.requeue}/requeue`, "POST"); toast("Voltou para a grade"); loadSchedule(); });
+    });
 
-    async function refresh() {
-      try {
-        const data = await api("/jobs");
-        render(data.jobs);
-      } catch (error) {
-        msg.textContent = error.message;
-      }
-    }
-
-    document.querySelector("#vod-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const input = document.querySelector("#vod");
-      const url = input.value.trim();
-      msg.textContent = "";
-      if (!url) { msg.textContent = "cole o link do VOD"; return; }
-      const button = document.querySelector("#fetch");
-      button.disabled = true;
-      try {
-        await api("/jobs/url", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url })
+    $("#add-channel").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const button = e.submitter;
+      busy(button, async () => {
+        const ch = await send("/channels", "POST", {
+          name: $("#ch-name").value,
+          per_day: Number($("#ch-per-day").value),
+          min_views: Number($("#ch-min-views").value),
         });
-        input.value = "";
-        msg.textContent = "entrou na fila";
-        await refresh();
-      } catch (error) {
-        msg.textContent = error.message;
-      } finally {
-        button.disabled = false;
+        $("#ch-name").value = "";
+        toast(`${ch.name} vinculado. Buscando os clipes do dia…`);
+        await loadChannels();
+        send(`/channels/${encodeURIComponent(ch.name)}/check`, "POST")
+          .then((r) => { toast(`${ch.name}: ${r.found} clipe(s) entraram na fila`); loadChannels(); })
+          .catch((err) => toast(err.message));
+      });
+    });
+
+    $("#channels").addEventListener("change", (e) => {
+      const card = e.target.closest("[data-channel]");
+      const field = e.target.dataset.field;
+      if (!card || !field) return;
+      const name = card.dataset.channel;
+      const value = field === "enabled" ? e.target.checked : Number(e.target.value);
+      busy(null, async () => {
+        await send(`/channels/${encodeURIComponent(name)}`, "PATCH", { [field]: value });
+        toast(`${name} atualizado`);
+        loadChannels();
+      });
+    });
+
+    $("#channels").addEventListener("click", (e) => {
+      const card = e.target.closest("[data-channel]");
+      if (!card) return;
+      const name = card.dataset.channel;
+      const check = e.target.closest("[data-check]");
+      if (check) return busy(check, async () => {
+        const r = await send(`/channels/${encodeURIComponent(name)}/check`, "POST");
+        toast(`${name}: ${r.found} clipe(s) entraram na fila`);
+        loadChannels();
+      });
+      const remove = e.target.closest("[data-remove]");
+      if (remove && confirm(`Desvincular ${name}? Os clipes que já estão na grade continuam.`)) {
+        busy(remove, async () => { await send(`/channels/${encodeURIComponent(name)}`, "DELETE"); toast(`${name} desvinculado`); loadChannels(); });
       }
     });
 
-    document.querySelector("#send").addEventListener("click", async () => {
-      const file = document.querySelector("#file").files[0];
-      msg.textContent = "";
-      if (!file) { msg.textContent = "escolha um vídeo"; return; }
+    $("#jobs").addEventListener("click", (e) => {
+      const play = e.target.closest("[data-play]");
+      if (play) {
+        play.parentElement.innerHTML = `<video src="${play.dataset.play}" autoplay controls playsinline></video>`;
+        return;
+      }
+      const dl = e.target.closest("[data-dl]");
+      if (dl) return download(dl.dataset.dl, dl.dataset.name).catch((err) => toast(err.message));
+      const yt = e.target.closest("[data-yt]");
+      if (yt) return postNow(yt.dataset.yt, yt);
+      const del = e.target.closest("[data-del]");
+      if (del && confirm("Apagar este vídeo e os clipes dele?")) {
+        busy(del, async () => { await send(`/jobs/${del.dataset.del}`, "DELETE"); loadJobs(); });
+      }
+    });
+
+    $("#vod-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const url = $("#vod").value.trim();
+      if (!url) return toast("Cole o link do VOD");
+      busy($("#fetch"), async () => {
+        await send("/jobs/url", "POST", { url });
+        $("#vod").value = "";
+        toast("VOD na fila");
+        showTab("fila");
+      });
+    });
+
+    $("#send").addEventListener("click", () => {
+      const file = $("#file").files[0];
+      if (!file) return toast("Escolha um vídeo");
       const body = new FormData();
       body.append("file", file);
-      document.querySelector("#send").disabled = true;
-      try {
+      busy($("#send"), async () => {
+        toast("Enviando arquivo…");
         await api("/jobs", { method: "POST", body });
-        msg.textContent = "entrou na fila";
-        await refresh();
-      } catch (error) {
-        msg.textContent = error.message;
-      } finally {
-        document.querySelector("#send").disabled = false;
-      }
+        toast("Arquivo na fila");
+        showTab("fila");
+      });
     });
 
-    document.querySelector("#youtube").addEventListener("click", async () => {
-      msg.textContent = "";
-      try {
-        const data = await api("/youtube/connect");
-        location.href = data.url;
-      } catch (error) {
-        msg.textContent = error.message;
-      }
-    });
+    $("#youtube").addEventListener("click", () => busy($("#youtube"), async () => {
+      location.href = (await api("/youtube/connect")).url;
+    }));
 
-    document.querySelector("#list").addEventListener("click", async (event) => {
-      const downloadButton = event.target.closest("[data-dl]");
-      if (downloadButton) {
-        download(downloadButton.dataset.dl, downloadButton.dataset.name).catch((error) => { msg.textContent = error.message; });
-        return;
-      }
-      const postButton = event.target.closest("[data-yt]");
-      if (!postButton) return;
-      postButton.disabled = true;
-      msg.textContent = "enviando ao YouTube";
-      try {
-        const data = await api(postButton.dataset.yt, { method: "POST" });
-        msg.innerHTML = `postado, não listado: <a href="${esc(data.url)}" target="_blank" rel="noopener">${esc(data.url)}</a>`;
-      } catch (error) {
-        msg.textContent = error.message;
-      } finally {
-        postButton.disabled = false;
-      }
-    });
-
-    refresh();
-    setInterval(refresh, 4000);
+    let saved = "agenda";
+    try { saved = localStorage.getItem("cortes-tab") || "agenda"; } catch {}
+    showTab(["agenda", "canais", "fila", "enviar"].includes(saved) ? saved : "agenda");
+    setInterval(refresh, 5000);
+    setInterval(tickCountdown, 1000);
   </script>
 </body>
 </html>
