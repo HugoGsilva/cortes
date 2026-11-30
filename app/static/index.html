@@ -11,7 +11,7 @@
     p { color: #c9bfb0; }
     label { display: block; margin: 0.8rem 0 0.3rem; }
     input, button { font: inherit; }
-    input[type="password"], input[type="file"] { width: 100%; }
+    input[type="password"], input[type="file"], input[type="url"] { width: 100%; }
     button { background: #e6c27a; color: #1a140c; border: 0; padding: 0.55rem 0.9rem; margin-top: 0.8rem; cursor: pointer; }
     button:disabled { opacity: 0.5; }
     article { border-top: 1px solid #3a342c; padding: 0.8rem 0; }
@@ -27,6 +27,9 @@
   <label for="file">Vídeo</label>
   <input id="file" type="file" accept="video/*">
   <button id="send" type="button">Enviar</button>
+  <label for="vod">Link do seu VOD já encerrado</label>
+  <input id="vod" type="url" placeholder="https://www.twitch.tv/videos/...">
+  <button id="fetch" type="button">Baixar e cortar</button>
   <button id="youtube" type="button">Conectar YouTube</button>
   <p id="msg"></p>
   <div id="list"></div>
@@ -97,6 +100,22 @@
         msg.textContent = error.message;
       } finally {
         document.querySelector("#send").disabled = false;
+      }
+    });
+
+    document.querySelector("#fetch").addEventListener("click", async () => {
+      const url = document.querySelector("#vod").value.trim();
+      msg.textContent = "";
+      if (!url) { msg.textContent = "cole o link do VOD"; return; }
+      document.querySelector("#fetch").disabled = true;
+      try {
+        await api("/jobs/url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+        msg.textContent = "o VOD entrou na fila";
+        await refresh();
+      } catch (error) {
+        msg.textContent = error.message;
+      } finally {
+        document.querySelector("#fetch").disabled = false;
       }
     });
 

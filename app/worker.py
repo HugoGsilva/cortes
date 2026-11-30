@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.caption import transcribe, write_ass, write_srt
+from app.ingest import download_vod
 from app.media import detect_silences, encode_clip, extract_wav, probe
 from app.windows import plan_windows
 
@@ -144,9 +145,18 @@ def run_forever(store: Store, data_dir: Path) -> None:
 
 def _process(store: Store, data_dir: Path, job_id: str) -> None:
     folder = data_dir / "jobs" / job_id
-    source = _source_file(folder)
     print(f"[cortes] {job_id} iniciou", flush=True)
     try:
+        link = folder / "source.url"
+        if link.is_file():
+            print(f"[cortes] {job_id} baixando VOD", flush=True)
+            download_vod(
+                link.read_text(encoding="utf-8"),
+                folder / "source.mp4",
+                int(os.environ.get("MAX_UPLOAD_MB", "1500")),
+            )
+            link.unlink(missing_ok=True)
+        source = _source_file(folder)
         if source is None:
             raise RuntimeError("arquivo de origem sumiu")
         info = probe(source)
@@ -234,6 +244,13 @@ def _source_file(folder: Path) -> Path | None:
     if not folder.exists():
         return None
     for path in folder.iterdir():
-        if path.is_file() and path.name.startswith("source"):
+        if path.is_file() and path.name.startswith("source") and path.suffix.lower() in {
+            ".mp4",
+            ".mkv",
+            ".webm",
+            ".mov",
+            ".m4v",
+            ".ts",
+        }:
             return path
     return None

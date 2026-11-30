@@ -16,6 +16,7 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from app import youtube
+from app.ingest import vod_url
 from app.worker import Store, remove_job_files, run_forever
 
 _ID = re.compile(r"^[a-f0-9]{32}$")
@@ -153,6 +154,23 @@ def youtube_post(job_id: str, index: int, _auth_ok: None = Depends(_auth)) -> di
 def list_jobs(_auth_ok: None = Depends(_auth)) -> dict:
     assert store is not None
     return {"jobs": store.list_jobs()}
+
+
+@app.post("/jobs/url", status_code=202)
+def create_url_job(payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -> dict:
+    assert store is not None
+    if store.active_count() >= 1:
+        raise HTTPException(status_code=429, detail="já tem um vídeo na fila; espere este terminar")
+    try:
+        url = vod_url(str(payload.get("url") or ""))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    job_id = uuid.uuid4().hex
+    folder = data_dir / "jobs" / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "source.url").write_text(url, encoding="utf-8")
+    store.insert(job_id, url)
+    return {"id": job_id}
 
 
 @app.post("/jobs", status_code=202)
