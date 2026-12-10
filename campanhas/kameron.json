@@ -1,0 +1,521 @@
+{
+  "campanha": "The Clip Ship: Ella Langley x Kameron Marlowe Clipping",
+  "url": "https://contentrewards.com/c/campaigns/73994536-d25c-4577-b351-ddfee2e18586",
+  "brief": "https://docs.google.com/document/d/11LUCo0crPnuP7hwILmruyf5deitVf9_XEWugy9_WM3o",
+  "regras": "texto da tela SEMPRE da lista da pasta de onde veio o vídeo; mínimo 8s; #kameronmarlowe obrigatória; clipes de 'I Won't' exigem o som oficial por baixo (não usamos); analytics após 2.000 views",
+  "fonte_dir": ".data/campanhas/kameron/fonte",
+  "saida_dir": ".data/campanhas/kameron/saida",
+  "duracao_minima": 8,
+  "hashtags": "#kameronmarlowe #country #ellalangley",
+  "descricao_post": "Kameron Marlowe and Ella Langley performing \"Strangers\" live together.",
+  "clipes": [
+    {
+      "id": "01-f1-best-voice",
+      "fonte": "f1/lubbock strangers intro best country artist.mp4",
+      "inicio": 0.0,
+      "fim": 16.0,
+      "layout": "cheio",
+      "texto": "Listen to Ella Langley when she says Kameron Marlowe is one of the best voices in country music",
+      "titulo": "Ella Langley on Kameron Marlowe's voice",
+      "descricao": "Ella Langley introducing Kameron Marlowe on tour."
+    },
+    {
+      "id": "02-f1-strangers-chorus",
+      "fonte": "f1/red rocks strangers live 3.mp4",
+      "inicio": 0.0,
+      "fim": 37.2,
+      "layout": "cheio",
+      "texto": "These 2 voices together",
+      "titulo": "Kameron Marlowe & Ella Langley - Strangers (live at Red Rocks)"
+    },
+    {
+      "id": "03-f1-underrated",
+      "fonte": "f1/LA strangers intro 1.mp4",
+      "inicio": 0.0,
+      "fim": 21.0,
+      "layout": "cheio",
+      "texto": "Ella Langley says Kameron Marlowe is the most underrated artist in Nashville",
+      "titulo": "Ella Langley introduces Kameron Marlowe",
+      "descricao": "Ella Langley introducing Kameron Marlowe on tour."
+    },
+    {
+      "id": "04-f2-underrated-voice",
+      "fonte": "f2/TYDWM clip.mov",
+      "inicio": 0.0,
+      "fim": 27.2,
+      "layout": "cheio",
+      "texto": "most underrated voice in country music",
+      "titulo": "Kameron Marlowe live",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert."
+    },
+    {
+      "id": "05-f1-banter",
+      "fonte": "f1/LA strangers intro bad kids.mp4",
+      "inicio": 0.0,
+      "fim": 16.6,
+      "layout": "cheio",
+      "texto": "Kameron Marlowe and Ella Langley's banter is unmatched",
+      "titulo": "Ella Langley & Kameron Marlowe are the bad kids of the class",
+      "descricao": "Ella Langley and Kameron Marlowe on tour."
+    },
+    {
+      "id": "06-f3-album-announce",
+      "fonte": "f3/Album announce & Banner Drop .MOV",
+      "inicio": 0.0,
+      "fim": 50.0,
+      "layout": "cheio",
+      "texto": "Kameron Marlowe pulls off insane album announce stunt in Nashville",
+      "titulo": "Kameron Marlowe announces his new album on Broadway",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe announcing his new album, out January 22, with a banner drop on Broadway in Nashville."
+    },
+    {
+      "id": "07-f1-strangers-live",
+      "fonte": "f1/lubbock strangers live.mp4",
+      "inicio": 27.0,
+      "fim": 57.0,
+      "layout": "cheio",
+      "texto": "Getting to see Strangers live>>>",
+      "titulo": "Kameron Marlowe & Ella Langley - Strangers (live)"
+    },
+    {
+      "id": "08-f2-not-bigger",
+      "fonte": "f2/shows_carterheatherleigh-at-gmail-com_09282026-052952_4293005942.mov",
+      "inicio": 0.0,
+      "fim": 24.5,
+      "layout": "cheio",
+      "texto": "how is Kameron Marlowe not bigger??",
+      "titulo": "Kameron Marlowe live in concert",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert."
+    },
+    {
+      "id": "09-f2-now-you-do",
+      "fonte": "f2/shows_victoriazinn16-at-gmail-com_09282026-032443_3727307095.mov",
+      "inicio": 0.0,
+      "fim": 26.0,
+      "layout": "cheio",
+      "texto": "if you didn't know Kameron Marlowe now you do",
+      "titulo": "Kameron Marlowe live",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert."
+    },
+    {
+      "id": "18-v2-too-much-love",
+      "fonte": "f1/red rocks strangers live 3.mp4",
+      "inicio": 21.0,
+      "fim": 35.0,
+      "layout": "cheio",
+      "texto": "These 2 voices together",
+      "titulo": "Kameron Marlowe & Ella Langley - Strangers live",
+      "zoom": 0.14,
+      "zoom_a_cada": 1.75,
+      "foco_y": 0.4,
+      "legendas": [
+        [
+          0.0,
+          4.1,
+          "there's too much love"
+        ],
+        [
+          4.1,
+          6.9,
+          "there's too much anger"
+        ],
+        [
+          6.9,
+          10.2,
+          "we can't be friends"
+        ],
+        [
+          10.2,
+          14.0,
+          "we can't be strangers"
+        ]
+      ]
+    },
+    {
+      "id": "19-v2-goodbye",
+      "fonte": "f1/red rocks strangers live 1.mp4",
+      "inicio": 23.0,
+      "fim": 32.7,
+      "layout": "cheio",
+      "recorte": "1080:1440:0:240",
+      "texto_y": 1560,
+      "legenda_y": 1180,
+      "texto": "Getting to see Strangers live>>>",
+      "titulo": "Strangers live at Red Rocks - Kameron Marlowe & Ella Langley",
+      "zoom": 0.14,
+      "zoom_a_cada": 1.6,
+      "foco_y": 0.2,
+      "legendas": [
+        [
+          0.0,
+          2.4,
+          "but we say goodbye"
+        ],
+        [
+          2.4,
+          6.8,
+          "'cause we can't be friends"
+        ],
+        [
+          6.8,
+          9.7,
+          "we can't be lovers"
+        ]
+      ]
+    },
+    {
+      "id": "20-v2-la-chorus",
+      "fonte": "f1/LA strangers live 1.mp4",
+      "inicio": 47.5,
+      "fim": 57.0,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "Hearing this live is my biggest flex",
+      "titulo": "Strangers live in LA - Kameron Marlowe & Ella Langley",
+      "legendas": [
+        [
+          0,
+          3.4,
+          "there's too much love"
+        ],
+        [
+          3.4,
+          5.6,
+          "there's too much anger"
+        ],
+        [
+          5.6,
+          9.5,
+          "we can't be friends"
+        ]
+      ]
+    },
+    {
+      "id": "21-v2-rr2-chorus",
+      "fonte": "f1/red rocks strangers live 2.mp4",
+      "inicio": 0.0,
+      "fim": 13.5,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "These 2 voices together",
+      "titulo": "Kameron Marlowe & Ella Langley - Strangers at Red Rocks",
+      "legendas": [
+        [
+          0,
+          3.2,
+          "there's too much love"
+        ],
+        [
+          3.2,
+          5.9,
+          "there's too much anger"
+        ],
+        [
+          5.9,
+          9.3,
+          "we can't be friends"
+        ],
+        [
+          9.3,
+          13.5,
+          "we can't be strangers"
+        ]
+      ]
+    },
+    {
+      "id": "22-v5-underrated",
+      "fonte": "f1/LA strangers intro 1.mp4",
+      "inicio": 2.9,
+      "fim": 12.0,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "Ella Langley says Kameron Marlowe is the most underrated artist in Nashville",
+      "titulo": "Ella Langley: one of the most underrated voices in Nashville",
+      "descricao": "Ella Langley introducing Kameron Marlowe on tour.",
+      "legendas": [
+        [
+          0.1,
+          2.5,
+          "I'll tell you, one of the most"
+        ],
+        [
+          2.5,
+          4.6,
+          "underrated"
+        ],
+        [
+          4.6,
+          6.4,
+          "should be just through the roof"
+        ],
+        [
+          6.4,
+          9.1,
+          "voices in Nashville, Tennessee"
+        ]
+      ]
+    },
+    {
+      "id": "23-v5-best-voices",
+      "fonte": "f1/red rocks strangers intro.mp4",
+      "inicio": 54.0,
+      "fim": 62.5,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.2,
+      "recorte": "1080:1440:0:240",
+      "texto_y": 1560,
+      "legenda_y": 1180,
+      "texto": "Kameron Marlowe and Ella Langley's friendship >>>",
+      "titulo": "Kameron Marlowe at Red Rocks with Ella Langley",
+      "descricao": "Ella Langley introducing Kameron Marlowe on tour.",
+      "legendas": [
+        [
+          0,
+          2.2,
+          "I love that this crowd gets to hear you"
+        ],
+        [
+          3.2,
+          6.3,
+          "one of the best voices in Nashville, Tennessee"
+        ],
+        [
+          6.4,
+          8.5,
+          "I'm not kidding, seriously"
+        ]
+      ]
+    },
+    {
+      "id": "24-v3-bad-kids",
+      "fonte": "f1/lubbock strangers intro bad kids.mp4",
+      "inicio": 0.0,
+      "fim": 12.3,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "Kameron Marlowe and Ella Langley's banter is unmatched",
+      "titulo": "Ella Langley & Kameron Marlowe banter on stage",
+      "descricao": "Ella Langley introducing Kameron Marlowe on tour."
+    },
+    {
+      "id": "25-v3-tydwm",
+      "fonte": "f2/TYDWM clip.mov",
+      "inicio": 12.0,
+      "fim": 27.2,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "how is Kameron Marlowe not bigger??",
+      "titulo": "Kameron Marlowe live vocals",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert."
+    },
+    {
+      "id": "26-v3-stage",
+      "fonte": "f2/shows_carterheatherleigh-at-gmail-com_09282026-052937_2747425952.mov",
+      "inicio": 0.0,
+      "fim": 12.0,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "if you didn't know Kameron Marlowe now you do",
+      "titulo": "Kameron Marlowe on stage",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert."
+    },
+    {
+      "id": "27-v2-solo-strangers",
+      "fonte": "f2/shows_mrssat-at-mac-com_10202026-011057_18485519.mov",
+      "inicio": 1.5,
+      "fim": 9.8,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "most underrated voice in country music",
+      "titulo": "Kameron Marlowe - Strangers live",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert.",
+      "legendas": [
+        [
+          0,
+          4.2,
+          "'cause we can't be friends"
+        ],
+        [
+          4.2,
+          8.3,
+          "we can't be lovers"
+        ]
+      ]
+    },
+    {
+      "id": "28-v3-guitar",
+      "fonte": "f2/shows_victoriazinn16-at-gmail-com_09282026-032443_3727307095.mov",
+      "inicio": 26.0,
+      "fim": 40.0,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "who is this guy and how have I never heard of him???",
+      "titulo": "Kameron Marlowe live with the band",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert."
+    },
+    {
+      "id": "29-v3-acoustic",
+      "fonte": "f2/shows_breinthepit-at-gmail-com_09202026-215845_4156101696.mov",
+      "inicio": 20.0,
+      "fim": 32.0,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "people just now discovering Kameron Marlowe when this is my 6th show",
+      "titulo": "Kameron Marlowe acoustic",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert."
+    },
+    {
+      "id": "30-v3-banner-drop",
+      "fonte": "f3/Album announce & Banner Drop .MOV",
+      "inicio": 28.0,
+      "fim": 42.0,
+      "layout": "cheio",
+      "zoom": 0.13,
+      "zoom_a_cada": 1.7,
+      "foco_y": 0.35,
+      "texto": "Did Kameron Marlowe just pull off the coolest album announce ever???",
+      "titulo": "Kameron Marlowe album banner drop in Nashville",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe announcing his new album, out January 22, on Broadway in Nashville."
+    },
+    {
+      "id": "10-f1-friendship",
+      "fonte": "f1/red rocks strangers intro.mp4",
+      "inicio": 41.0,
+      "fim": 62.0,
+      "layout": "cheio",
+      "texto": "Kameron Marlowe and Ella Langley's friendship >>>",
+      "titulo": "Ella Langley on Kameron Marlowe at Red Rocks",
+      "descricao": "Ella Langley introducing Kameron Marlowe on tour.",
+      "recorte": "1080:1440:0:240",
+      "texto_y": 1480,
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    },
+    {
+      "id": "11-f1-pov",
+      "fonte": "f1/lubbock strangers intro end.mp4",
+      "inicio": 8.9,
+      "fim": 38.8,
+      "layout": "cheio",
+      "texto": "POV: Ella Langley puts you onto Kameron Marlowe",
+      "titulo": "How Ella Langley and Kameron Marlowe wrote Strangers",
+      "descricao": "Ella Langley introducing Kameron Marlowe on tour.",
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    },
+    {
+      "id": "12-f1-recognition",
+      "fonte": "f1/red rocks strangers live 1.mp4",
+      "inicio": 26.0,
+      "fim": 57.0,
+      "layout": "cheio",
+      "texto": "The most underrated song finally getting the recognition it deserves",
+      "titulo": "Strangers live - Kameron Marlowe & Ella Langley",
+      "recorte": "1080:1440:0:240",
+      "texto_y": 1480,
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    },
+    {
+      "id": "13-f1-flex",
+      "fonte": "f1/LA strangers live 1.mp4",
+      "inicio": 26.2,
+      "fim": 57.1,
+      "layout": "cheio",
+      "texto": "Hearing this live is my biggest flex",
+      "titulo": "Kameron Marlowe & Ella Langley - Strangers live in LA",
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    },
+    {
+      "id": "14-f2-who-is-this",
+      "fonte": "f2/shows_breinthepit-at-gmail-com_09202026-215845_4156101696.mov",
+      "inicio": 0.0,
+      "fim": 30.0,
+      "layout": "cheio",
+      "texto": "who is this guy and how have I never heard of him???",
+      "titulo": "Kameron Marlowe acoustic live",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert.",
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    },
+    {
+      "id": "15-f2-new-album",
+      "fonte": "f2/shows_easevedo8-at-gmail-com_10012026-051313_2213357472.mov",
+      "inicio": 0.0,
+      "fim": 24.0,
+      "layout": "cheio",
+      "texto": "Kameron Marlowe's new album can't come soon enough",
+      "titulo": "Kameron Marlowe live on stage",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert.",
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    },
+    {
+      "id": "16-f2-6th-show",
+      "fonte": "f2/shows_breinthepit-at-gmail-com_09202026-215848_2266464255.mov",
+      "inicio": 0.0,
+      "fim": 26.2,
+      "layout": "cheio",
+      "texto": "people just now discovering Kameron Marlowe when this is my 6th show",
+      "titulo": "Kameron Marlowe live",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe live in concert.",
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    },
+    {
+      "id": "17-f3-broadway",
+      "fonte": "f3/IMG_1719.MOV",
+      "inicio": 0.0,
+      "fim": 10.8,
+      "layout": "cheio",
+      "texto": "Kameron Marlowe announces album on Broadway in Nashville",
+      "titulo": "Kameron Marlowe album banner on Broadway",
+      "hashtags": "#kameronmarlowe #country",
+      "descricao": "Kameron Marlowe's new album, out January 22, announced with a banner on Broadway in Nashville.",
+      "zoom": 0.12,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.35
+    }
+  ]
+}

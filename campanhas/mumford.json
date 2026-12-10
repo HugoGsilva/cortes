@@ -1,0 +1,94 @@
+{
+  "campanha": "The Clip Ship: Mumford & Sons / Chris Stapleton Live Performance",
+  "url": "https://contentrewards.com/c/campaigns/ab601e43-9404-4375-8e1e-2b49db1aef26",
+  "fonte_dir": ".data/campanhas/mumford/fonte",
+  "saida_dir": ".data/campanhas/mumford/saida",
+  "duracao_minima": 8,
+  "hashtags": "#mumfordandsons #chrisstapleton #cmas #performance",
+  "descricao_post": "Mumford & Sons with Chris Stapleton performing \"Here\" live at the 2026 CMA Awards.",
+  "clipes": [
+    {
+      "id": "01-chris-verso",
+      "fonte": "cma_here.mp4",
+      "inicio": 69.8,
+      "fim": 88.0,
+      "layout": "cheio",
+      "foco_x": 0.5,
+      "texto": "chris stapleton and mumford\non one stage\nis unfair to everyone else",
+      "titulo": "Chris Stapleton & Mumford & Sons live at the CMAs"
+    },
+    {
+      "id": "02-refrao",
+      "fonte": "cma_here.mp4",
+      "inicio": 88.2,
+      "fim": 106.3,
+      "layout": "meme",
+      "texto": "this collab sounds even better live",
+      "titulo": "Mumford & Sons x Chris Stapleton \"Here\" live"
+    },
+    {
+      "id": "03-ponte",
+      "fonte": "cma_here.mp4",
+      "inicio": 128.5,
+      "fim": 145.0,
+      "layout": "meme_escuro",
+      "texto": "the british invasion of nashville\nwas not on my 2026 bingo card 😭",
+      "titulo": "Mumford & Sons with Chris Stapleton at the CMAs"
+    },
+    {
+      "id": "04-solo",
+      "fonte": "cma_here.mp4",
+      "inicio": 145.5,
+      "fim": 158.2,
+      "layout": "cheio",
+      "foco_x": 0.5,
+      "texto": "nashville said come on in\nand they did not miss",
+      "titulo": "Mumford & Sons & Chris Stapleton - Here (live)"
+    },
+    {
+      "id": "05-final",
+      "fonte": "cma_here.mp4",
+      "inicio": 158.4,
+      "fim": 180.5,
+      "layout": "meme",
+      "texto": "the way their voices blend live 😭",
+      "titulo": "Mumford & Sons x Chris Stapleton CMA performance"
+    },
+    {
+      "id": "06-marcus",
+      "fonte": "cma_here.mp4",
+      "inicio": 22.0,
+      "fim": 45.0,
+      "layout": "meme_escuro",
+      "texto": "marcus mumford live at the cmas gave me chills",
+      "titulo": "Mumford & Sons \"Here\" live at the CMA Awards"
+    },
+    {
+      "id": "08-v3-crossover",
+      "fonte": "cma_here.mp4",
+      "inicio": 106.3,
+      "fim": 120.0,
+      "layout": "meme_escuro",
+      "texto": "this crossover sounds even better live",
+      "titulo": "Mumford & Sons x Chris Stapleton live at the CMAs"
+    },
+    {
+      "id": "09-v3-intro",
+      "fonte": "cma_here.mp4",
+      "inicio": 2.0,
+      "fim": 14.0,
+      "layout": "meme",
+      "texto": "mumford and sons and chris stapleton at the cmas >>>",
+      "titulo": "Mumford & Sons and Chris Stapleton take the CMA stage"
+    },
+    {
+      "id": "07-abertura",
+      "fonte": "cma_here.mp4",
+      "inicio": 45.0,
+      "fim": 69.5,
+      "layout": "meme",
+      "texto": "mumford and sons at the cmas was not on my list but here we are",
+      "titulo": "Mumford & Sons live at the 2026 CMAs"
+    }
+  ]
+}

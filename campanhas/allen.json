@@ -1,0 +1,159 @@
+{
+  "campanha": "The Clip Ship: Allen Stone Awareness Clipping",
+  "url": "https://contentrewards.com/c/campaigns/856d2212-899b-43a3-a985-54fa74041966",
+  "brief": "https://docs.google.com/document/d/1PXZdrQ7wbQuTBr2WkNraZvQ92NJe8IfpApdh0LH2pCA",
+  "regras": "só a pasta aprovada; texto na tela obrigatório, positivo e fiel ao vídeo (sem ragebait/comment bait); começar no momento vocal mais forte; mínimo 8s; #Allenstone; analytics após 2.000 views",
+  "fonte_dir": ".data/campanhas/allen/fonte",
+  "saida_dir": ".data/campanhas/allen/saida",
+  "duracao_minima": 8,
+  "hashtags": "#Allenstone",
+  "descricao_post": "Allen Stone performing \"Dreams\" live.",
+  "clipes": [
+    {
+      "id": "01-live-vocal",
+      "fonte": "Dreams Live Solo Cutdown 1 NO TEXT.mp4",
+      "inicio": 0.0,
+      "fim": 40.8,
+      "layout": "cheio",
+      "texto": "how is this a live vocal",
+      "titulo": "Allen Stone - Dreams (live)"
+    },
+    {
+      "id": "02-pov",
+      "fonte": "Dreams Live Solo Cutdown 2 NO TEXT.mp4",
+      "inicio": 0.0,
+      "fim": 30.4,
+      "layout": "cheio",
+      "texto": "POV: you just discovered Allen Stone",
+      "titulo": "Allen Stone singing Dreams live"
+    },
+    {
+      "id": "03-dont-sing-like-this",
+      "fonte": "Dreams Live Solo Cutdown 3 NO TEXT.mp4",
+      "inicio": 0.0,
+      "fim": 29.2,
+      "layout": "cheio",
+      "texto": "they really don't sing like this anymore",
+      "titulo": "Allen Stone live performance"
+    },
+    {
+      "id": "04-remember-the-name",
+      "fonte": "Dreams Live Solo Cutdown 4 NO TEXT.mp4",
+      "inicio": 0.0,
+      "fim": 38.7,
+      "layout": "cheio",
+      "texto": "remember this name: Allen Stone",
+      "titulo": "Allen Stone - Dreams live"
+    },
+    {
+      "id": "05-different-experience",
+      "fonte": "Dreams Live Solo Cutdown 3 NO TEXT.mp4",
+      "inicio": 29.2,
+      "fim": 60.2,
+      "layout": "cheio",
+      "texto": "Allen Stone live is a different experience",
+      "titulo": "Allen Stone - Dreams live performance"
+    },
+    {
+      "id": "06-v2-dreams",
+      "fonte": "Dreams Live Solo Cutdown 3 NO TEXT.mp4",
+      "inicio": 46.0,
+      "fim": 56.5,
+      "layout": "cheio",
+      "texto_y": 1580,
+      "legenda_y": 1320,
+      "texto": "POV: you just discovered Allen Stone",
+      "titulo": "Allen Stone - Dreams (live)",
+      "zoom": 0.12,
+      "zoom_a_cada": 1.8,
+      "foco_y": 0.25,
+      "legendas": [
+        [
+          0.0,
+          2.2,
+          "can you tell me"
+        ],
+        [
+          2.2,
+          5.0,
+          "how to get to your dreams?"
+        ],
+        [
+          5.4,
+          8.0,
+          "your dreams"
+        ],
+        [
+          8.0,
+          10.5,
+          "your dreams"
+        ]
+      ]
+    },
+    {
+      "id": "07-v2-vocal-run",
+      "fonte": "Dreams Live Solo Cutdown 1 NO TEXT.mp4",
+      "inicio": 0.0,
+      "fim": 12.0,
+      "layout": "cheio",
+      "texto_y": 1580,
+      "texto": "remember this name: Allen Stone",
+      "titulo": "Allen Stone live vocal",
+      "zoom": 0.12,
+      "zoom_a_cada": 1.8,
+      "foco_y": 0.25
+    },
+    {
+      "id": "08-v4-letra-chasing",
+      "fonte": "Dreams Live Solo Cutdown 1.mp4",
+      "inicio": 10.0,
+      "fim": 24.0,
+      "layout": "cheio",
+      "zoom": 0.1,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.3,
+      "texto_y": 90,
+      "texto": "they really don't sing like this anymore",
+      "titulo": "Allen Stone - Dreams (live vocal)"
+    },
+    {
+      "id": "09-v4-letra-deciding",
+      "fonte": "Dreams Live Solo Cutdown 2.mp4",
+      "inicio": 0.0,
+      "fim": 12.0,
+      "layout": "cheio",
+      "zoom": 0.1,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.3,
+      "texto_y": 90,
+      "texto": "soul music is alive and well",
+      "titulo": "Allen Stone singing Dreams"
+    },
+    {
+      "id": "10-v4-letra-power",
+      "fonte": "Dreams Live Solo Cutdown 4.mp4",
+      "inicio": 0.0,
+      "fim": 14.0,
+      "layout": "cheio",
+      "zoom": 0.1,
+      "zoom_a_cada": 2.0,
+      "foco_y": 0.3,
+      "texto_y": 90,
+      "texto": "best live vocalist you haven't heard yet",
+      "titulo": "Allen Stone live - Dreams"
+    },
+    {
+      "id": "11-v3-heartbeat",
+      "fonte": "Dreams Live Solo Cutdown 3 NO TEXT.mp4",
+      "inicio": 0.0,
+      "fim": 12.0,
+      "layout": "cheio",
+      "zoom": 0.12,
+      "zoom_a_cada": 1.6,
+      "foco_y": 0.25,
+      "texto_y": 1580,
+      "texto": "put Allen Stone on your playlist, thank me later",
+      "titulo": "Allen Stone - Dreams live performance"
+    }
+  ]
+}
