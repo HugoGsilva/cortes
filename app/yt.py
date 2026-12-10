@@ -8,6 +8,7 @@ Credenciais ficam em .data/ (fora do git) e nunca são impressas.
     python -m app.yt publicar campanhas/mumford.json --so 01 --agora
     python -m app.yt publicar campanhas/mumford.json --inicio 2026-12-08T19:00 --fuso America/New_York --a-cada 2.5 --janela 10-23
     python -m app.yt fila campanhas/*.json           # sobe pendentes intercalando campanhas até o limite do dia
+    python -m app.yt fila campanhas/*.json --dry-run # só mostra o que subiria, sem chamar a API
     python -m app.yt status campanhas/mumford.json   # views, likes e comentários do que já subiu
     python -m app.yt analise campanhas/*.json        # retenção e de onde vieram as views (precisa do login novo)
 """
@@ -42,6 +43,32 @@ REDIRECT = f"http://localhost:{PORTA}/"
 DADOS = Path(".data")
 CLIENTE = DADOS / "google_client.json"  # JSON baixado do Google Cloud (cliente OAuth)
 CONTA = DADOS / "youtube_local.json"  # refresh token desta máquina
+PAUSA = DADOS / "fila_pausa.json"  # {"pausado_ate": ...} depois que o canal bateu o limite diário
+PAUSA_HORAS = 24
+# A tarefa roda nos mesmos horários todo dia: uma pausa gravada às 16:00:02 não pode
+# barrar a rodada das 16:00:00 do dia seguinte por causa de segundos.
+FOLGA_PAUSA = timedelta(minutes=10)
+
+
+class ErroYouTube(SystemExit):
+    """Recusa do Google com o código HTTP e o `reason` (ex.: uploadLimitExceeded).
+    Herda de SystemExit para o CLI continuar saindo com a mensagem, como antes."""
+
+    def __init__(self, texto: str, status: int | None = None, motivo: str | None = None):
+        super().__init__(texto)
+        self.status = status
+        self.motivo = motivo
+
+    def tipo(self) -> str:
+        """'upload' = limite diário do canal; 'cota' = cota da API do projeto; 'token' = login vencido."""
+        msg = str(self).lower()
+        if self.motivo == "uploadLimitExceeded" or "exceeded the number of videos" in msg:
+            return "upload"
+        if self.motivo in ("quotaExceeded", "dailyLimitExceeded") or (self.status == 403 and "quota" in msg):
+            return "cota"
+        if self.motivo == "invalid_grant":
+            return "token"
+        return "outro"
 
 
 # ---------- credenciais ----------
@@ -59,7 +86,7 @@ def _form(url: str, campos: dict) -> dict:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return json.load(resp)
     except urllib.error.HTTPError as erro:
-        raise SystemExit(_erro_google(erro)) from erro
+        raise _erro_google(erro) from erro
 
 
 def login() -> None:
@@ -157,16 +184,26 @@ def _acesso() -> str:
 
 # ---------- chamadas ----------
 
-def _erro_google(erro: urllib.error.HTTPError) -> str:
+def _erro_google(erro: urllib.error.HTTPError) -> ErroYouTube:
     bruto = erro.read().decode("utf-8", "replace")
     try:
         payload = json.loads(bruto)
     except json.JSONDecodeError:
-        return f"YouTube recusou ({erro.code})"
-    detalhe = payload.get("error_description") or payload.get("error")
-    if isinstance(detalhe, dict):
-        detalhe = detalhe.get("message") or detalhe.get("status")
-    return f"YouTube recusou ({erro.code}): {detalhe}"
+        return ErroYouTube(f"YouTube recusou ({erro.code})", erro.code)
+    if not isinstance(payload, dict):
+        return ErroYouTube(f"YouTube recusou ({erro.code})", erro.code)
+    erro_api = payload.get("error")
+    motivo = None
+    if isinstance(erro_api, dict):  # API do YouTube: {"error": {"message", "errors": [{"reason"}]}}
+        detalhe = erro_api.get("message") or erro_api.get("status")
+        itens = erro_api.get("errors") or []
+        if itens and isinstance(itens[0], dict):
+            motivo = itens[0].get("reason")
+    else:  # OAuth: {"error": "invalid_grant", "error_description": "..."}
+        detalhe = payload.get("error_description") or erro_api
+        motivo = erro_api if isinstance(erro_api, str) else None
+    codigo = f"{erro.code}, {motivo}" if motivo else f"{erro.code}"
+    return ErroYouTube(f"YouTube recusou ({codigo}): {detalhe}", erro.code, motivo)
 
 
 def _api(caminho: str, *, metodo: str = "GET", corpo: dict | None = None) -> dict:
@@ -179,7 +216,7 @@ def _api(caminho: str, *, metodo: str = "GET", corpo: dict | None = None) -> dic
         with urllib.request.urlopen(req, timeout=60) as resp:
             bruto = resp.read()
     except urllib.error.HTTPError as erro:
-        raise SystemExit(_erro_google(erro)) from erro
+        raise _erro_google(erro) from erro
     return json.loads(bruto) if bruto else {}
 
 
@@ -252,7 +289,7 @@ def _upload(video: Path, snippet: dict, status: dict) -> str:
         with urllib.request.urlopen(inicio, timeout=60) as resp:
             destino = resp.headers.get("Location")
     except urllib.error.HTTPError as erro:
-        raise SystemExit(_erro_google(erro)) from erro
+        raise _erro_google(erro) from erro
     envio = urllib.request.Request(
         destino,
         data=video.read_bytes(),
@@ -263,7 +300,7 @@ def _upload(video: Path, snippet: dict, status: dict) -> str:
         with urllib.request.urlopen(envio, timeout=600) as resp:
             return json.load(resp)["id"]
     except urllib.error.HTTPError as erro:
-        raise SystemExit(_erro_google(erro)) from erro
+        raise _erro_google(erro) from erro
 
 
 def _registro(plano_path: Path) -> tuple[dict, Path]:
@@ -338,10 +375,12 @@ def _enviar(plano: dict, clipe, quando: datetime | None, feitos: dict, caminho: 
     video = Path(plano["saida_dir"]) / f"{clipe.id}.mp4"
     print(f"> {clipe.id}: enviando ({video.stat().st_size // 1_000_000} MB)...", flush=True)
     video_id = _upload(video, snippet, status)
+    enviado_em = datetime.now(timezone.utc).isoformat(timespec="seconds")
     feitos[clipe.id] = {
         "video_id": video_id,
         "url": f"https://www.youtube.com/shorts/{video_id}",
-        "publica_em": status.get("publishAt") or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "publica_em": status.get("publishAt") or enviado_em,
+        "enviado_em": enviado_em,  # hora real do upload (mede a janela de 24h do limite do canal)
     }
     caminho.write_text(json.dumps(feitos, indent=2), encoding="utf-8")
     real = (_api(f"/videos?part=status&id={video_id}").get("items") or [{}])[0].get("status", {})
@@ -355,10 +394,40 @@ def _quando_iso(texto: str) -> datetime:
     return datetime.fromisoformat(texto.replace("Z", "+00:00"))
 
 
-def fila(planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None, com: str | None = None) -> None:
-    """Sobe o que estiver pendente em todos os planos, intercalando campanhas, até o YouTube
-    recusar (limite diário de uploads/cota) ou bater `maximo`. Cada post vai para o próximo
-    horário livre depois do último já agendado no canal. Feito para rodar todo dia."""
+def pausada_ate(agora: datetime | None = None) -> datetime | None:
+    """Até quando a fila está pausada (None = livre). Pausa vencida é apagada."""
+    if not PAUSA.is_file():
+        return None
+    agora = agora or datetime.now(timezone.utc)
+    try:
+        ate = _quando_iso(json.loads(PAUSA.read_text(encoding="utf-8"))["pausado_ate"])
+    except (ValueError, KeyError, TypeError):
+        return None  # arquivo estragado não pode travar a fila para sempre
+    if agora + FOLGA_PAUSA >= ate:
+        PAUSA.unlink(missing_ok=True)
+        return None
+    return ate
+
+
+def pausar(motivo: str, agora: datetime | None = None) -> datetime:
+    agora = agora or datetime.now(timezone.utc)
+    ate = agora + timedelta(hours=PAUSA_HORAS)
+    PAUSA.parent.mkdir(parents=True, exist_ok=True)
+    PAUSA.write_text(json.dumps({
+        "pausado_ate": ate.isoformat(timespec="seconds"),
+        "desde": agora.isoformat(timespec="seconds"),
+        "motivo": motivo,
+    }, indent=2), encoding="utf-8")
+    return ate
+
+
+def _local(quando: datetime) -> str:
+    return quando.astimezone().strftime("%d/%m/%Y %H:%M")
+
+
+def montar_fila(planos: list[Path], com: str | None = None) -> tuple[list, datetime]:
+    """Pendentes já renderizados de todos os planos, intercalados (um de cada campanha
+    por vez), e o horário do último post já agendado no canal."""
     carregados = []
     ultimo = datetime.now(timezone.utc)
     for p in planos:
@@ -380,20 +449,59 @@ def fila(planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tupl
         for plano, pend, feitos, caminho in carregados:
             if pend:
                 ordem.append((plano, pend.pop(0), feitos, caminho))
+    return ordem, ultimo
+
+
+def fila(
+    planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None,
+    com: str | None = None, dry_run: bool = False,
+) -> None:
+    """Sobe o que estiver pendente em todos os planos, intercalando campanhas, até o YouTube
+    recusar ou bater `maximo`. Cada post vai para o próximo horário livre depois do último já
+    agendado no canal. Feito para rodar várias vezes ao dia: depois de um uploadLimitExceeded,
+    as rodadas seguintes saem sem tentar nada por 24h. `dry_run` só mostra o que enviaria."""
+    pausa = pausada_ate()
+    if pausa and not dry_run:
+        print(f"= fila pausada até {_local(pausa)} (limite diário de uploads do canal); nada tentado. "
+              f"Para forçar, apague {PAUSA}.")
+        return
+    ordem, ultimo = montar_fila(planos, com)
     if not ordem:
         print("fila vazia: nada pendente")
         return
     quando = max(ultimo + timedelta(hours=a_cada), datetime.now(timezone.utc) + timedelta(minutes=30))
+    if dry_run:
+        if pausa:
+            print(f"(dry-run) a fila está pausada até {_local(pausa)}: uma rodada de verdade não enviaria nada agora")
+        print(f"(dry-run) {len(ordem)} na fila; enviaria {min(maximo, len(ordem))} (--max {maximo}), sem chamar a API:")
+        for plano, clipe, _, _ in ordem[:maximo]:
+            quando = _na_janela(quando, janela, fuso)
+            video = Path(plano["saida_dir"]) / f"{clipe.id}.mp4"
+            print(f"  {Path(plano['saida_dir']).parent.name:10} {clipe.id:28} publica {quando.astimezone(ZoneInfo(fuso)):%d/%m %H:%M} "
+                  f"{fuso}  ({video.stat().st_size // 1_000_000} MB)")
+            quando += timedelta(hours=a_cada)
+        return
     enviados = 0
     for plano, clipe, feitos, caminho in ordem[:maximo]:
         quando = _na_janela(quando, janela, fuso)
         try:
             _enviar(plano, clipe, quando, feitos, caminho)
-        except SystemExit as erro:
-            msg = str(erro).lower()
-            if any(k in msg for k in ("exceeded", "quota", "limit")):
-                print(f"! YouTube parou de aceitar uploads por hoje ({erro}). {enviados} enviados, {len(ordem) - enviados} na fila.")
+        except ErroYouTube as erro:
+            resto = f"{enviados} enviados, {len(ordem) - enviados} na fila"
+            tipo = erro.tipo()
+            if tipo == "upload":
+                ate = pausar(f"{erro}")
+                print(f"! limite diário de uploads do CANAL (uploadLimitExceeded, não é cota da API): {erro}. "
+                      f"{resto}. Fila pausada até {_local(ate)}.")
                 return
+            if tipo == "cota":
+                print(f"! cota da API do PROJETO Google Cloud esgotada (quotaExceeded): {erro}. "
+                      f"{resto}. Renova à meia-noite do Pacífico.")
+                return
+            if tipo == "token":
+                print(f"! login do Google vencido ou revogado: {erro}. {resto}. Rode `python -m app.yt login`.")
+                raise
+            print(f"! erro inesperado do YouTube em {clipe.id}: {erro}. {resto}. Parando.")
             raise
         enviados += 1
         quando += timedelta(hours=a_cada)
@@ -407,7 +515,7 @@ def _relatorio(**params) -> list[list]:
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.load(resp).get("rows") or []
     except urllib.error.HTTPError as erro:
-        raise SystemExit(_erro_google(erro) + "  (rode `python -m app.yt login` de novo e ative a YouTube Analytics API no projeto)") from erro
+        raise SystemExit(f"{_erro_google(erro)}  (rode `python -m app.yt login` de novo e ative a YouTube Analytics API no projeto)") from erro
 
 
 def analise(planos: list[Path]) -> None:
@@ -477,6 +585,7 @@ def main(argv: list[str] | None = None) -> int:
     fl.add_argument("--a-cada", type=float, default=2.5)
     fl.add_argument("--janela", default="10-23")
     fl.add_argument("--com", help="só clipes cujo id contém isso (ex.: v2)")
+    fl.add_argument("--dry-run", action="store_true", help="só mostra o que enviaria, sem chamar a API")
     an = sub.add_parser("analise", help="retenção e origem das views (feed de Shorts etc.)")
     an.add_argument("planos", type=Path, nargs="+")
     st = sub.add_parser("status")
@@ -494,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
         publicar(args.plano, args.so, args.agora, args.inicio, args.fuso, args.a_cada, janela)
     elif args.cmd == "fila":
         janela = None if args.janela == "off" else tuple(int(h) for h in args.janela.split("-"))
-        fila(args.planos, args.max, args.fuso, args.a_cada, janela, args.com)
+        fila(args.planos, args.max, args.fuso, args.a_cada, janela, args.com, args.dry_run)
     elif args.cmd == "analise":
         analise(args.planos)
     elif args.cmd == "status":
