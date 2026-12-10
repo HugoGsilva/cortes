@@ -452,19 +452,51 @@ def montar_fila(planos: list[Path], com: str | None = None) -> tuple[list, datet
     return ordem, ultimo
 
 
+def enviados_24h(planos: list[Path], agora: datetime | None = None) -> list[datetime]:
+    """Horários de upload (`enviado_em`) das últimas 24h somando todas as campanhas.
+    Registros antigos, sem `enviado_em`, não contam."""
+    agora = agora or datetime.now(timezone.utc)
+    recentes = []
+    for p in planos:
+        feitos, _ = _registro(p)
+        for info in feitos.values():
+            try:
+                quando = _quando_iso(info["enviado_em"])
+            except (KeyError, ValueError, TypeError, AttributeError):
+                continue
+            if quando.tzinfo is not None and agora - timedelta(hours=24) < quando <= agora:
+                recentes.append(quando)
+    return sorted(recentes)
+
+
+def _vaga_em(recentes: list[datetime], teto: int) -> datetime:
+    """Quando sai da janela de 24h o envio que libera a próxima vaga."""
+    return recentes[len(recentes) - teto] + timedelta(hours=24)
+
+
 def fila(
     planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None,
-    com: str | None = None, dry_run: bool = False,
+    com: str | None = None, dry_run: bool = False, max_24h: int = 4,
 ) -> None:
     """Sobe o que estiver pendente em todos os planos, intercalando campanhas, até o YouTube
-    recusar ou bater `maximo`. Cada post vai para o próximo horário livre depois do último já
-    agendado no canal. Feito para rodar várias vezes ao dia: depois de um uploadLimitExceeded,
-    as rodadas seguintes saem sem tentar nada por 24h. `dry_run` só mostra o que enviaria."""
+    recusar, bater `maximo` na rodada ou `max_24h` envios nas últimas 24h (todas as campanhas).
+    Cada post vai para o próximo horário livre depois do último já agendado no canal. Feito para
+    rodar várias vezes ao dia: depois de um uploadLimitExceeded, as rodadas seguintes saem sem
+    tentar nada por 24h. `dry_run` só mostra o que enviaria."""
     pausa = pausada_ate()
     if pausa and not dry_run:
         print(f"= fila pausada até {_local(pausa)} (limite diário de uploads do canal); nada tentado. "
               f"Para forçar, apague {PAUSA}.")
         return
+    recentes = enviados_24h(planos)
+    vagas = max(max_24h - len(recentes), 0)
+    if not vagas:
+        linha = (f"= teto diário atingido ({len(recentes)}/{max_24h} nas últimas 24h), "
+                 f"próximo envio possível às {_vaga_em(recentes, max_24h).astimezone():%H:%M (%d/%m)}")
+        if not dry_run:
+            print(linha)
+            return
+        print(f"(dry-run) {linha}: uma rodada de verdade não enviaria nada agora")
     ordem, ultimo = montar_fila(planos, com)
     if not ordem:
         print("fila vazia: nada pendente")
@@ -473,8 +505,10 @@ def fila(
     if dry_run:
         if pausa:
             print(f"(dry-run) a fila está pausada até {_local(pausa)}: uma rodada de verdade não enviaria nada agora")
-        print(f"(dry-run) {len(ordem)} na fila; enviaria {min(maximo, len(ordem))} (--max {maximo}), sem chamar a API:")
-        for plano, clipe, _, _ in ordem[:maximo]:
+        limite = min(maximo, vagas or max_24h)  # sem vaga, mostra o que iria quando o teto liberar
+        print(f"(dry-run) {len(ordem)} na fila; {len(recentes)}/{max_24h} enviados nas últimas 24h; "
+              f"enviaria {min(limite, len(ordem))} (--max {maximo}, --max-24h {max_24h}), sem chamar a API:")
+        for plano, clipe, _, _ in ordem[:limite]:
             quando = _na_janela(quando, janela, fuso)
             video = Path(plano["saida_dir"]) / f"{clipe.id}.mp4"
             print(f"  {Path(plano['saida_dir']).parent.name:10} {clipe.id:28} publica {quando.astimezone(ZoneInfo(fuso)):%d/%m %H:%M} "
@@ -482,7 +516,7 @@ def fila(
             quando += timedelta(hours=a_cada)
         return
     enviados = 0
-    for plano, clipe, feitos, caminho in ordem[:maximo]:
+    for plano, clipe, feitos, caminho in ordem[:min(maximo, vagas)]:
         quando = _na_janela(quando, janela, fuso)
         try:
             _enviar(plano, clipe, quando, feitos, caminho)
@@ -585,6 +619,7 @@ def main(argv: list[str] | None = None) -> int:
     fl.add_argument("--a-cada", type=float, default=2.5)
     fl.add_argument("--janela", default="10-23")
     fl.add_argument("--com", help="só clipes cujo id contém isso (ex.: v2)")
+    fl.add_argument("--max-24h", type=int, default=4, help="teto de envios nas últimas 24h, somando todas as campanhas")
     fl.add_argument("--dry-run", action="store_true", help="só mostra o que enviaria, sem chamar a API")
     an = sub.add_parser("analise", help="retenção e origem das views (feed de Shorts etc.)")
     an.add_argument("planos", type=Path, nargs="+")
@@ -603,7 +638,7 @@ def main(argv: list[str] | None = None) -> int:
         publicar(args.plano, args.so, args.agora, args.inicio, args.fuso, args.a_cada, janela)
     elif args.cmd == "fila":
         janela = None if args.janela == "off" else tuple(int(h) for h in args.janela.split("-"))
-        fila(args.planos, args.max, args.fuso, args.a_cada, janela, args.com, args.dry_run)
+        fila(args.planos, args.max, args.fuso, args.a_cada, janela, args.com, args.dry_run, args.max_24h)
     elif args.cmd == "analise":
         analise(args.planos)
     elif args.cmd == "status":

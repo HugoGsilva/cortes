@@ -217,6 +217,57 @@ def test_dry_run_nao_chama_a_api_nem_com_pausa(tmp_path, monkeypatch, capsys):
     yt.pausar("limite")
     assert yt.main(["fila", str(a), str(b), "--max", "2", "--a-cada", "1.3", "--dry-run"]) == 0
     saida = capsys.readouterr().out
-    assert "pausada até" in saida and "3 na fila; enviaria 2" in saida
+    assert "pausada até" in saida and "3 na fila; 0/4 enviados nas últimas 24h; enviaria 2" in saida
     assert "a1" in saida and "b1" in saida and "a2" not in saida
     assert _publicados(a) == {}
+
+
+# ---------- teto de 24h ----------
+
+def _ha(horas):
+    return (datetime.now(timezone.utc) - timedelta(hours=horas)).replace(microsecond=0).isoformat()
+
+
+def _registro_enviado(horas):
+    return {"video_id": "v", "url": "u", "publica_em": "2026-12-01T00:00:00+00:00", "enviado_em": _ha(horas)}
+
+
+def test_contagem_24h_soma_campanhas_e_ignora_antigos(tmp_path):
+    a = _plano(tmp_path, "a", ["a1"], publicados={
+        "x": _registro_enviado(1), "y": _registro_enviado(25),
+        "sem": {"video_id": "v", "url": "u", "publica_em": "2026-12-01T00:00:00+00:00"},
+        "torto": {"video_id": "v", "url": "u", "publica_em": "2026-12-01T00:00:00+00:00", "enviado_em": "ontem"},
+    })
+    b = _plano(tmp_path, "b", ["b1"], publicados={"z": _registro_enviado(23)})
+    assert len(yt.enviados_24h([a, b])) == 2
+
+
+def test_rodada_envia_so_o_que_cabe_no_teto(tmp_path, uploads, capsys):
+    feitos, _ = uploads
+    a = _plano(tmp_path, "a", ["a1", "a2", "a3"], publicados={"x": _registro_enviado(2)})
+    b = _plano(tmp_path, "b", ["b1"], publicados={"y": _registro_enviado(3)})
+    yt.fila([a, b], maximo=4, fuso="America/New_York", a_cada=1.3, janela=None, max_24h=4)
+    assert [f[0] for f in feitos] == ["a1", "b1"]
+    assert "ok: 2 enviados" in capsys.readouterr().out
+    # Os dois novos têm enviado_em: a próxima rodada já está no teto.
+    yt.fila([a, b], maximo=4, fuso="America/New_York", a_cada=1.3, janela=None, max_24h=4)
+    saida = capsys.readouterr().out.strip().splitlines()
+    assert len(saida) == 1 and saida[0].startswith("= teto diário atingido (4/4 nas últimas 24h), próximo envio possível às ")
+    assert len(feitos) == 2
+
+
+def test_proxima_vaga_e_quando_o_mais_antigo_sai_da_janela():
+    agora = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    recentes = [agora - timedelta(hours=h) for h in (20, 10, 5, 1)]
+    assert yt._vaga_em(recentes, 4) == agora + timedelta(hours=4)
+    assert yt._vaga_em(recentes, 3) == agora + timedelta(hours=14)  # precisa sair 2
+
+
+def test_dry_run_mostra_teto_sem_enviar(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(yt, "_upload", lambda *a: (_ for _ in ()).throw(AssertionError("upload no dry-run")))
+    a = _plano(tmp_path, "a", ["a1", "a2", "a3"], publicados={"x": _registro_enviado(2), "y": _registro_enviado(4)})
+    yt.main(["fila", str(a), "--max", "4", "--max-24h", "3", "--dry-run"])
+    saida = capsys.readouterr().out
+    assert "2/3 enviados nas últimas 24h; enviaria 1" in saida and "a1" in saida and "a2" not in saida
+    yt.main(["fila", str(a), "--max", "4", "--max-24h", "2", "--dry-run"])
+    assert "(dry-run) = teto diário atingido (2/2" in capsys.readouterr().out
