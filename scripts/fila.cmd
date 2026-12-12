@@ -2,7 +2,7 @@
 rem Sobe ate 4 clipes por rodada e no maximo 4 nas ultimas 24h POR CANAL (o "canal" de cada campanha), intercalando as campanhas do canal.
 rem Cada canal tem login, teto e pausa proprios; eventos em .data\eventos.jsonl (ver `python -m app.yt painel campanhas\*.json`).
 rem Rodado pelo Agendador de Tarefas do Windows (tarefa "cortes-fila", varias vezes ao dia;
-rem quando o canal bate o limite diario, a fila pausa 24h em .data\fila_pausa.json e as rodadas saem sem tentar).
+rem quando um canal bate o limite diario, so ele pausa 24h em .data\fila_pausa_CANAL.json e as rodadas pulam esse canal).
 rem Posts a cada 1,3h entre 10h e 23h (Nova York), intercalando campanhas.
 cd /d "%~dp0.."
 set PYTHONIOENCODING=utf-8
