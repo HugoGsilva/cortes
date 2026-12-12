@@ -48,6 +48,10 @@ PAUSA_HORAS = 24
 # A tarefa roda nos mesmos horários todo dia: uma pausa gravada às 16:00:02 não pode
 # barrar a rodada das 16:00:00 do dia seguinte por causa de segundos.
 FOLGA_PAUSA = timedelta(minutes=10)
+# Mesmo problema no teto de 24h: os envios de ontem às 20:00:08 ainda contavam na rodada
+# das 20:00:02 de hoje e empurravam a vaga para a rodada seguinte (~4h de atraso por dia).
+# A rodada leva segundos, então 10 min bastam e quase não alargam o limite do canal.
+JANELA_TETO = timedelta(hours=24) - timedelta(minutes=10)
 
 
 class ErroYouTube(SystemExit):
@@ -464,14 +468,14 @@ def enviados_24h(planos: list[Path], agora: datetime | None = None) -> list[date
                 quando = _quando_iso(info["enviado_em"])
             except (KeyError, ValueError, TypeError, AttributeError):
                 continue
-            if quando.tzinfo is not None and agora - timedelta(hours=24) < quando <= agora:
+            if quando.tzinfo is not None and agora - JANELA_TETO < quando <= agora:
                 recentes.append(quando)
     return sorted(recentes)
 
 
 def _vaga_em(recentes: list[datetime], teto: int) -> datetime:
     """Quando sai da janela de 24h o envio que libera a próxima vaga."""
-    return recentes[len(recentes) - teto] + timedelta(hours=24)
+    return recentes[len(recentes) - teto] + JANELA_TETO
 
 
 def fila(

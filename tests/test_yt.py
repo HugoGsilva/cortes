@@ -259,8 +259,24 @@ def test_rodada_envia_so_o_que_cabe_no_teto(tmp_path, uploads, capsys):
 def test_proxima_vaga_e_quando_o_mais_antigo_sai_da_janela():
     agora = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
     recentes = [agora - timedelta(hours=h) for h in (20, 10, 5, 1)]
-    assert yt._vaga_em(recentes, 4) == agora + timedelta(hours=4)
-    assert yt._vaga_em(recentes, 3) == agora + timedelta(hours=14)  # precisa sair 2
+    folga = timedelta(minutes=10)
+    assert yt._vaga_em(recentes, 4) == agora + timedelta(hours=4) - folga
+    assert yt._vaga_em(recentes, 3) == agora + timedelta(hours=14) - folga  # precisa sair 2
+
+
+def test_rodada_do_mesmo_horario_no_dia_seguinte_tem_vaga(tmp_path):
+    # Ontem a rodada das 20:00 subiu às 20:00:08..20:00:23; hoje a das 20:00:02 já pode enviar.
+    ontem = datetime(2026, 12, 11, 23, 0, tzinfo=timezone.utc)
+    registro = {
+        f"c{i}": {"video_id": "v", "url": "u", "publica_em": "2026-12-12T00:00:00+00:00",
+                  "enviado_em": (ontem + timedelta(seconds=8 + 5 * i)).isoformat()}
+        for i in range(4)
+    }
+    a = _plano(tmp_path, "a", ["a1"], publicados=registro)
+    hoje = ontem + timedelta(days=1, seconds=2)
+    assert yt.enviados_24h([a], agora=hoje) == []
+    # Uma rodada intermediária (4h antes) continua barrada.
+    assert len(yt.enviados_24h([a], agora=hoje - timedelta(hours=4))) == 4
 
 
 def test_dry_run_mostra_teto_sem_enviar(tmp_path, monkeypatch, capsys):
