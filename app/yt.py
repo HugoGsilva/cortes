@@ -2,8 +2,10 @@
 
 Credenciais ficam em .data/ (fora do git) e nunca são impressas.
 
-    python -m app.yt login                      # abre o navegador, guarda o refresh token
-    python -m app.yt canal                      # mostra o perfil do canal
+    python -m app.yt login --canal country      # abre o navegador, guarda o refresh token daquele canal
+    python -m app.yt canal --canal country      # mostra o perfil do canal (sem --canal: o @sixgtacut)
+    python -m app.yt banner --canal country banner.png
+    python -m app.yt painel campanhas/*.json    # login, teto, fila, views e origem de cada canal
     python -m app.yt organizar --descricao "..." --palavras "..." --idioma en
     python -m app.yt publicar campanhas/mumford.json --so 01 --agora
     python -m app.yt publicar campanhas/mumford.json --inicio 2026-12-08T19:00 --fuso America/New_York --a-cada 2.5 --janela 10-23
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import secrets
 import sys
 import time
@@ -42,8 +45,15 @@ REDIRECT = f"http://localhost:{PORTA}/"
 
 DADOS = Path(".data")
 CLIENTE = DADOS / "google_client.json"  # JSON baixado do Google Cloud (cliente OAuth)
-CONTA = DADOS / "youtube_local.json"  # refresh token desta máquina
+# Cada canal tem o próprio login. O canal antigo (@sixgtacut) continua no arquivo de sempre;
+# os outros ficam em .data/contas/<canal>.json. Plano sem "canal" e registro sem "canal" são dele.
+CANAL_PADRAO = "gta"
+CONTA = DADOS / "youtube_local.json"  # refresh token do canal padrão
+CONTAS = DADOS / "contas"
 PAUSA = DADOS / "fila_pausa.json"  # {"pausado_ate": ...} depois que o canal bateu o limite diário
+EVENTOS = DADOS / "eventos.jsonl"  # uma linha JSON por acontecimento da fila (lido pelo `painel`)
+LOGIN_DIAS = 7  # app OAuth em modo de teste: o refresh token vence 7 dias depois do login
+_canal = CANAL_PADRAO  # canal das chamadas à API (trocado por usar_canal)
 PAUSA_HORAS = 24
 # A tarefa roda nos mesmos horários todo dia: uma pausa gravada às 16:00:02 não pode
 # barrar a rodada das 16:00:00 do dia seguinte por causa de segundos.
@@ -73,6 +83,58 @@ class ErroYouTube(SystemExit):
         if self.motivo == "invalid_grant":
             return "token"
         return "outro"
+
+
+# ---------- canais ----------
+
+def usar_canal(nome: str) -> None:
+    """Escolhe o canal das próximas chamadas (login, upload, consultas)."""
+    global _canal
+    if not re.fullmatch(r"[a-z0-9_-]{1,32}", nome or ""):
+        raise SystemExit(f"nome de canal inválido: {nome!r} (use minúsculas, números, - ou _)")
+    _canal = nome
+
+
+def _arquivo_conta(canal: str | None = None) -> Path:
+    canal = canal or _canal
+    return CONTA if canal == CANAL_PADRAO else CONTAS / f"{canal}.json"
+
+
+def canal_do_plano(plano: dict) -> str:
+    return plano.get("canal") or CANAL_PADRAO
+
+
+def canal_do_registro(info: dict) -> str:
+    return info.get("canal") or CANAL_PADRAO
+
+
+def canais_com_login() -> list[str]:
+    nomes = [CANAL_PADRAO] if CONTA.is_file() else []
+    if CONTAS.is_dir():
+        nomes += sorted(p.stem for p in CONTAS.glob("*.json"))
+    return nomes
+
+
+def _evento(tipo: str, **dados) -> None:
+    """Acrescenta um acontecimento em .data/eventos.jsonl (nunca grava tokens)."""
+    linha = {"em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "canal": _canal, "tipo": tipo, **dados}
+    EVENTOS.parent.mkdir(parents=True, exist_ok=True)
+    with EVENTOS.open("a", encoding="utf-8") as arquivo:
+        arquivo.write(json.dumps(linha, ensure_ascii=False) + "\n")
+
+
+def eventos(canal: str | None = None, ultimos: int = 0) -> list[dict]:
+    if not EVENTOS.is_file():
+        return []
+    lidos = []
+    for linha in EVENTOS.read_text(encoding="utf-8").splitlines():
+        try:
+            item = json.loads(linha)
+        except json.JSONDecodeError:
+            continue
+        if canal is None or item.get("canal") == canal:
+            lidos.append(item)
+    return lidos[-ultimos:] if ultimos else lidos
 
 
 # ---------- credenciais ----------
@@ -151,26 +213,42 @@ def login() -> None:
     )
     if not token.get("refresh_token"):
         raise SystemExit("Google não devolveu refresh token; rode o login de novo")
-    _salvar_conta(token)
-    canal = _mine("snippet")["snippet"]["title"]
-    print(f"ok: conectado ao canal '{canal}'")
+    _salvar_conta(token, novo_login=True)
+    item = _mine("snippet")
+    nome = item["snippet"]["title"]
+    # Login no canal errado (escolheu outra conta de marca na tela do Google) estragaria a fila.
+    for outro in canais_com_login():
+        if outro != _canal:
+            dados = json.loads(_arquivo_conta(outro).read_text(encoding="utf-8"))
+            if dados.get("canal_id") == item["id"]:
+                _arquivo_conta().unlink()
+                raise SystemExit(f"'{nome}' já está ligado ao canal '{outro}'. Rode o login de novo e escolha o canal certo.")
+    conta = json.loads(_arquivo_conta().read_text(encoding="utf-8"))
+    conta.update({"canal_id": item["id"], "canal_nome": nome})
+    _arquivo_conta().write_text(json.dumps(conta), encoding="utf-8")
+    _evento("login", canal_id=item["id"], canal_nome=nome)
+    print(f"ok: '{_canal}' conectado ao canal do YouTube '{nome}'")
 
 
-def _salvar_conta(token: dict, anterior: dict | None = None) -> dict:
+def _salvar_conta(token: dict, anterior: dict | None = None, novo_login: bool = False) -> dict:
     conta = dict(anterior or {})
     if token.get("refresh_token"):
         conta["refresh_token"] = token["refresh_token"]
     conta["access_token"] = token["access_token"]
     conta["expires_at"] = time.time() + int(token.get("expires_in") or 3600) - 60
-    DADOS.mkdir(exist_ok=True)
-    CONTA.write_text(json.dumps(conta), encoding="utf-8")
+    if novo_login:
+        conta["login_em"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    destino = _arquivo_conta()
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(json.dumps(conta), encoding="utf-8")
     return conta
 
 
 def _acesso() -> str:
-    if not CONTA.is_file():
-        raise SystemExit("não conectado: rode `python -m app.yt login`")
-    conta = json.loads(CONTA.read_text(encoding="utf-8"))
+    arquivo = _arquivo_conta()
+    if not arquivo.is_file():
+        raise ErroYouTube(f"canal '{_canal}' sem login: rode `python -m app.yt login --canal {_canal}`", motivo="invalid_grant")
+    conta = json.loads(arquivo.read_text(encoding="utf-8"))
     if conta.get("access_token") and float(conta.get("expires_at") or 0) > time.time():
         return conta["access_token"]
     cliente = _cliente()
@@ -274,6 +352,39 @@ def organizar(descricao: str, palavras: str, idioma: str) -> None:
     canal()
 
 
+def banner(imagem: Path) -> None:
+    """Sobe o banner (JPEG/PNG até 6 MB, ideal 2560x1440) e aplica no canal ativo."""
+    tipo = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}.get(imagem.suffix.lower())
+    if not tipo:
+        raise SystemExit("o banner precisa ser .jpg ou .png")
+    dados = imagem.read_bytes()
+    if len(dados) > 6_000_000:
+        raise SystemExit("o banner passa de 6 MB")
+    limite = "cortesBanner"
+    corpo = b"".join([
+        f"--{limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{{}}\r\n".encode(),
+        f"--{limite}\r\nContent-Type: {tipo}\r\n\r\n".encode(), dados, f"\r\n--{limite}--\r\n".encode(),
+    ])
+    req = urllib.request.Request(
+        "https://www.googleapis.com/upload/youtube/v3/channelBanners/insert?uploadType=multipart",
+        data=corpo, method="POST",
+        headers={"Authorization": f"Bearer {_acesso()}", "Content-Type": f"multipart/related; boundary={limite}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            url = json.load(resp).get("url")
+    except urllib.error.HTTPError as erro:
+        raise _erro_google(erro) from erro
+    if not url:
+        raise SystemExit("YouTube não devolveu a URL do banner")
+    item = _mine("brandingSettings")
+    atual = (item.get("brandingSettings") or {}).get("channel") or {}
+    novo = {k: atual[k] for k in _CAMPOS_CANAL if atual.get(k) not in (None, "")}
+    _api("/channels?part=brandingSettings", metodo="PUT",
+         corpo={"id": item["id"], "brandingSettings": {"channel": novo, "image": {"bannerExternalUrl": url}}})
+    print(f"ok: banner aplicado no canal '{_canal}'")
+
+
 # ---------- vídeos ----------
 
 def _upload(video: Path, snippet: dict, status: dict) -> str:
@@ -331,6 +442,7 @@ def publicar(
     janela: tuple[int, int] | None = None,
 ) -> None:
     plano, clipes = carregar_plano(plano_path)
+    usar_canal(canal_do_plano(plano))
     if so:
         prefixos = [p.strip() for p in so.split(",") if p.strip()]
         clipes = [c for c in clipes if any(c.id.startswith(p) for p in prefixos)]
@@ -385,8 +497,11 @@ def _enviar(plano: dict, clipe, quando: datetime | None, feitos: dict, caminho: 
         "url": f"https://www.youtube.com/shorts/{video_id}",
         "publica_em": status.get("publishAt") or enviado_em,
         "enviado_em": enviado_em,  # hora real do upload (mede a janela de 24h do limite do canal)
+        "canal": _canal,
     }
     caminho.write_text(json.dumps(feitos, indent=2), encoding="utf-8")
+    _evento("envio", campanha=Path(plano["saida_dir"]).parent.name, clipe=clipe.id, video_id=video_id,
+            publica_em=feitos[clipe.id]["publica_em"])
     real = (_api(f"/videos?part=status&id={video_id}").get("items") or [{}])[0].get("status", {})
     aviso = ""
     if quando is None and real.get("privacyStatus") != "public":
@@ -398,26 +513,33 @@ def _quando_iso(texto: str) -> datetime:
     return datetime.fromisoformat(texto.replace("Z", "+00:00"))
 
 
-def pausada_ate(agora: datetime | None = None) -> datetime | None:
-    """Até quando a fila está pausada (None = livre). Pausa vencida é apagada."""
-    if not PAUSA.is_file():
+def _arquivo_pausa(canal: str | None = None) -> Path:
+    canal = canal or _canal
+    return PAUSA if canal == CANAL_PADRAO else PAUSA.with_name(f"fila_pausa_{canal}.json")
+
+
+def pausada_ate(agora: datetime | None = None, canal: str | None = None) -> datetime | None:
+    """Até quando o canal está pausado (None = livre). Pausa vencida é apagada."""
+    arquivo = _arquivo_pausa(canal)
+    if not arquivo.is_file():
         return None
     agora = agora or datetime.now(timezone.utc)
     try:
-        ate = _quando_iso(json.loads(PAUSA.read_text(encoding="utf-8"))["pausado_ate"])
+        ate = _quando_iso(json.loads(arquivo.read_text(encoding="utf-8"))["pausado_ate"])
     except (ValueError, KeyError, TypeError):
         return None  # arquivo estragado não pode travar a fila para sempre
     if agora + FOLGA_PAUSA >= ate:
-        PAUSA.unlink(missing_ok=True)
+        arquivo.unlink(missing_ok=True)
         return None
     return ate
 
 
-def pausar(motivo: str, agora: datetime | None = None) -> datetime:
+def pausar(motivo: str, agora: datetime | None = None, canal: str | None = None) -> datetime:
     agora = agora or datetime.now(timezone.utc)
     ate = agora + timedelta(hours=PAUSA_HORAS)
-    PAUSA.parent.mkdir(parents=True, exist_ok=True)
-    PAUSA.write_text(json.dumps({
+    arquivo = _arquivo_pausa(canal)
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text(json.dumps({
         "pausado_ate": ate.isoformat(timespec="seconds"),
         "desde": agora.isoformat(timespec="seconds"),
         "motivo": motivo,
@@ -429,16 +551,20 @@ def _local(quando: datetime) -> str:
     return quando.astimezone().strftime("%d/%m/%Y %H:%M")
 
 
-def montar_fila(planos: list[Path], com: str | None = None) -> tuple[list, datetime]:
+def _do_canal(info: dict, canal: str | None) -> bool:
+    return canal is None or canal_do_registro(info) == canal
+
+
+def montar_fila(planos: list[Path], com: str | None = None, canal: str | None = None) -> tuple[list, datetime]:
     """Pendentes já renderizados de todos os planos, intercalados (um de cada campanha
-    por vez), e o horário do último post já agendado no canal."""
+    por vez), e o horário do último post já agendado no canal (só posts desse canal contam)."""
     carregados = []
     ultimo = datetime.now(timezone.utc)
     for p in planos:
         plano, clipes = carregar_plano(p)
         feitos, caminho = _registro(p)
         for info in feitos.values():
-            if "estacionado" not in info:  # tirado do ar de propósito: não ocupa horário
+            if "estacionado" not in info and _do_canal(info, canal):  # estacionado não ocupa horário
                 ultimo = max(ultimo, _quando_iso(info["publica_em"]))
         # Só entra na fila o que já foi renderizado.
         pendentes = [
@@ -456,14 +582,16 @@ def montar_fila(planos: list[Path], com: str | None = None) -> tuple[list, datet
     return ordem, ultimo
 
 
-def enviados_24h(planos: list[Path], agora: datetime | None = None) -> list[datetime]:
-    """Horários de upload (`enviado_em`) das últimas 24h somando todas as campanhas.
-    Registros antigos, sem `enviado_em`, não contam."""
+def enviados_24h(planos: list[Path], agora: datetime | None = None, canal: str | None = None) -> list[datetime]:
+    """Horários de upload (`enviado_em`) das últimas 24h somando todas as campanhas do canal
+    (canal=None soma todos). Registros antigos, sem `enviado_em`, não contam."""
     agora = agora or datetime.now(timezone.utc)
     recentes = []
     for p in planos:
         feitos, _ = _registro(p)
         for info in feitos.values():
+            if not _do_canal(info, canal):
+                continue
             try:
                 quando = _quando_iso(info["enviado_em"])
             except (KeyError, ValueError, TypeError, AttributeError):
@@ -478,32 +606,70 @@ def _vaga_em(recentes: list[datetime], teto: int) -> datetime:
     return recentes[len(recentes) - teto] + JANELA_TETO
 
 
+def planos_por_canal(planos: list[Path]) -> dict[str, list[Path]]:
+    grupos: dict[str, list[Path]] = {}
+    for p in planos:
+        plano, _ = carregar_plano(p)
+        grupos.setdefault(canal_do_plano(plano), []).append(p)
+    return grupos
+
+
+class CotaEsgotada(Exception):
+    """A cota é do projeto Google Cloud, não do canal: os outros canais também param."""
+
+
 def fila(
     planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None,
     com: str | None = None, dry_run: bool = False, max_24h: int = 4,
 ) -> None:
-    """Sobe o que estiver pendente em todos os planos, intercalando campanhas, até o YouTube
-    recusar, bater `maximo` na rodada ou `max_24h` envios nas últimas 24h (todas as campanhas).
-    Cada post vai para o próximo horário livre depois do último já agendado no canal. Feito para
-    rodar várias vezes ao dia: depois de um uploadLimitExceeded, as rodadas seguintes saem sem
-    tentar nada por 24h. `dry_run` só mostra o que enviaria."""
+    """Sobe o que estiver pendente, canal por canal (o `canal` de cada plano), intercalando as
+    campanhas do canal, até o YouTube recusar, bater `maximo` na rodada ou `max_24h` envios do
+    canal nas últimas 24h. Cada post vai para o próximo horário livre depois do último já agendado
+    naquele canal. Feito para rodar várias vezes ao dia: depois de um uploadLimitExceeded, o canal
+    fica 24h sem tentar. Erro num canal não impede os outros; no fim, o primeiro erro é relançado.
+    `dry_run` só mostra o que enviaria."""
+    grupos = planos_por_canal(planos)
+    erros: list[BaseException] = []
+    for nome, do_canal in grupos.items():
+        usar_canal(nome)
+        if len(grupos) > 1:
+            print(f"== canal {nome}")
+        try:
+            _fila_canal(do_canal, maximo, fuso, a_cada, janela, com, dry_run, max_24h)
+        except CotaEsgotada:
+            break
+        except SystemExit as erro:
+            erros.append(erro)
+    if erros:
+        raise erros[0]
+
+
+def _fila_canal(
+    planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None,
+    com: str | None, dry_run: bool, max_24h: int,
+) -> None:
     pausa = pausada_ate()
     if pausa and not dry_run:
         print(f"= fila pausada até {_local(pausa)} (limite diário de uploads do canal); nada tentado. "
-              f"Para forçar, apague {PAUSA}.")
+              f"Para forçar, apague {_arquivo_pausa()}.")
+        _evento("pausado", ate=pausa.isoformat(timespec="seconds"))
         return
-    recentes = enviados_24h(planos)
+    recentes = enviados_24h(planos, canal=_canal)
     vagas = max(max_24h - len(recentes), 0)
     if not vagas:
+        proxima = _vaga_em(recentes, max_24h)
         linha = (f"= teto diário atingido ({len(recentes)}/{max_24h} nas últimas 24h), "
-                 f"próximo envio possível às {_vaga_em(recentes, max_24h).astimezone():%H:%M (%d/%m)}")
+                 f"próximo envio possível às {proxima.astimezone():%H:%M (%d/%m)}")
         if not dry_run:
             print(linha)
+            _evento("teto", enviados_24h=len(recentes), max_24h=max_24h, proxima=proxima.isoformat(timespec="seconds"))
             return
         print(f"(dry-run) {linha}: uma rodada de verdade não enviaria nada agora")
-    ordem, ultimo = montar_fila(planos, com)
+    ordem, ultimo = montar_fila(planos, com, canal=_canal)
     if not ordem:
         print("fila vazia: nada pendente")
+        if not dry_run:
+            _evento("vazia")
         return
     quando = max(ultimo + timedelta(hours=a_cada), datetime.now(timezone.utc) + timedelta(minutes=30))
     if dry_run:
@@ -527,23 +693,28 @@ def fila(
         except ErroYouTube as erro:
             resto = f"{enviados} enviados, {len(ordem) - enviados} na fila"
             tipo = erro.tipo()
+            # Quantos o canal aceitou nas 24h antes de recusar: é a medida do limite real dele.
+            aceitos = len(recentes) + enviados
+            _evento("erro", erro=tipo, clipe=clipe.id, aceitos_24h=aceitos, mensagem=str(erro)[:300])
             if tipo == "upload":
                 ate = pausar(f"{erro}")
-                print(f"! limite diário de uploads do CANAL (uploadLimitExceeded, não é cota da API): {erro}. "
-                      f"{resto}. Fila pausada até {_local(ate)}.")
+                print(f"! limite diário de uploads do CANAL (uploadLimitExceeded, não é cota da API) "
+                      f"depois de {aceitos} envios em 24h: {erro}. {resto}. Canal pausado até {_local(ate)}.")
                 return
             if tipo == "cota":
                 print(f"! cota da API do PROJETO Google Cloud esgotada (quotaExceeded): {erro}. "
-                      f"{resto}. Renova à meia-noite do Pacífico.")
-                return
+                      f"{resto}. Renova à meia-noite do Pacífico. Nenhum canal tenta mais nesta rodada.")
+                raise CotaEsgotada from erro
             if tipo == "token":
-                print(f"! login do Google vencido ou revogado: {erro}. {resto}. Rode `python -m app.yt login`.")
+                print(f"! login do Google vencido ou revogado: {erro}. {resto}. "
+                      f"Rode `python -m app.yt login --canal {_canal}`.")
                 raise
             print(f"! erro inesperado do YouTube em {clipe.id}: {erro}. {resto}. Parando.")
             raise
         enviados += 1
         quando += timedelta(hours=a_cada)
     print(f"ok: {enviados} enviados, {len(ordem) - enviados} na fila")
+    _evento("rodada", enviados=enviados, na_fila=len(ordem) - enviados, enviados_24h=len(recentes) + enviados, max_24h=max_24h)
 
 
 def _relatorio(**params) -> list[list]:
@@ -556,26 +727,42 @@ def _relatorio(**params) -> list[list]:
         raise SystemExit(f"{_erro_google(erro)}  (rode `python -m app.yt login` de novo e ative a YouTube Analytics API no projeto)") from erro
 
 
-def analise(planos: list[Path]) -> None:
-    """Retenção e origem das views de cada vídeo público (dados do Analytics têm ~2 dias de atraso)."""
-    videos = {}
+def _videos_por_canal(planos: list[Path], estacionados: bool = False) -> dict[str, dict[str, str]]:
+    """{canal: {video_id: "campanha/clipe"}} a partir dos publicados.json."""
+    grupos: dict[str, dict[str, str]] = {}
     for p in planos:
         feitos, _ = _registro(p)
         for clipe_id, info in feitos.items():
-            if "estacionado" not in info:
-                videos[info["video_id"]] = f"{p.stem}/{clipe_id}"
+            if estacionados or "estacionado" not in info:
+                grupos.setdefault(canal_do_registro(info), {})[info["video_id"]] = f"{p.stem}/{clipe_id}"
+    return grupos
+
+
+def analise(planos: list[Path]) -> None:
+    """Retenção e origem das views de cada vídeo público (dados do Analytics têm ~2 dias de atraso)."""
     hoje = datetime.now(timezone.utc).date().isoformat()
     base = {"startDate": "2026-01-01", "endDate": hoje}
-    linhas = _relatorio(**base, metrics="views,engagedViews,averageViewDuration,averageViewPercentage",
-                        dimensions="video", filters="video==" + ",".join(videos), sort="-views")
-    print(f"{'vídeo':38} {'views':>6} {'engaj.':>6} {'seg':>5} {'% visto':>7}  origem")
-    for vid, views, engajadas, dur, pct in linhas:
-        origem = _relatorio(**base, metrics="views", dimensions="insightTrafficSourceType", filters=f"video=={vid}")
-        fontes = ", ".join(f"{t.lower()} {v}" for t, v in sorted(origem, key=lambda r: -r[1]))
-        print(f"{videos.get(vid, vid):38} {views:>6} {engajadas:>6} {dur:>5} {pct:>6.0f}%  {fontes}")
-    sem = [n for v, n in videos.items() if v not in {l[0] for l in linhas}]
-    if sem:
-        print("sem dados ainda:", ", ".join(sorted(sem)))
+    for nome, videos in _videos_por_canal(planos).items():
+        usar_canal(nome)
+        print(f"== canal {nome}")
+        linhas = _relatorio(**base, metrics="views,engagedViews,averageViewDuration,averageViewPercentage",
+                            dimensions="video", filters="video==" + ",".join(videos), sort="-views")
+        print(f"{'vídeo':38} {'views':>6} {'engaj.':>6} {'seg':>5} {'% visto':>7}  origem")
+        for vid, views, engajadas, dur, pct in linhas:
+            origem = _relatorio(**base, metrics="views", dimensions="insightTrafficSourceType", filters=f"video=={vid}")
+            fontes = ", ".join(f"{t.lower()} {v}" for t, v in sorted(origem, key=lambda r: -r[1]))
+            print(f"{videos.get(vid, vid):38} {views:>6} {engajadas:>6} {dur:>5} {pct:>6.0f}%  {fontes}")
+        sem = [n for v, n in videos.items() if v not in {l[0] for l in linhas}]
+        if sem:
+            print("sem dados ainda:", ", ".join(sorted(sem)))
+
+
+def _estatisticas(ids: list[str]) -> dict[str, dict]:
+    itens = {}
+    for i in range(0, len(ids), 50):
+        for item in _api("/videos?part=statistics,status&id=" + ",".join(ids[i:i + 50])).get("items") or []:
+            itens[item["id"]] = item
+    return itens
 
 
 def status(plano_path: Path) -> None:
@@ -583,8 +770,10 @@ def status(plano_path: Path) -> None:
     if not feitos:
         print("nada publicado ainda")
         return
-    ids = ",".join(v["video_id"] for v in feitos.values())
-    itens = {i["id"]: i for i in _api(f"/videos?part=statistics,status&id={ids}").get("items") or []}
+    itens = {}
+    for nome in sorted({canal_do_registro(info) for info in feitos.values()}):
+        usar_canal(nome)
+        itens.update(_estatisticas([v["video_id"] for v in feitos.values() if canal_do_registro(v) == nome]))
     for clipe_id, info in feitos.items():
         item = itens.get(info["video_id"], {})
         st = item.get("statistics") or {}
@@ -594,17 +783,108 @@ def status(plano_path: Path) -> None:
         print(
             f"{clipe_id:16} {views:>7} views  {st.get('likeCount', 0):>5} likes  "
             f"{st.get('commentCount', 0):>4} coment.  engaj. {taxa:>6}  "
-            f"[{(item.get('status') or {}).get('privacyStatus', '?')}]  {info['url']}"
+            f"[{(item.get('status') or {}).get('privacyStatus', '?')}]  {canal_do_registro(info)}  {info['url']}"
         )
+
+
+# ---------- painel ----------
+
+def _login_info(nome: str, agora: datetime) -> str:
+    arquivo = _arquivo_conta(nome)
+    if not arquivo.is_file():
+        return f"SEM LOGIN (rode `python -m app.yt login --canal {nome}`)"
+    conta = json.loads(arquivo.read_text(encoding="utf-8"))
+    titulo = f"'{conta['canal_nome']}', " if conta.get("canal_nome") else ""
+    if not conta.get("login_em"):
+        return f"{titulo}data do login desconhecida (refaça o login para o painel acompanhar)"
+    vence = _quando_iso(conta["login_em"]) + timedelta(days=LOGIN_DIAS)
+    dias = (vence - agora).total_seconds() / 86400
+    alerta = "  << RENOVAR" if dias < 1.5 else ""
+    estado = f"vence ~{_local(vence)} (faltam {dias:.1f} dias){alerta}" if dias > 0 else "VENCIDO  << RENOVAR"
+    return f"{titulo}login {_local(_quando_iso(conta['login_em']))}, {estado}"
+
+
+def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: datetime | None = None) -> None:
+    """Visão de cada canal para acompanhar a escala: login, teto, pausa, fila, últimos eventos,
+    views e de onde elas vêm. Feito para ser lido por gente e pelo Claude em cada sessão."""
+    agora = agora or datetime.now(timezone.utc)
+    grupos = planos_por_canal(planos)
+    videos = _videos_por_canal(planos)
+    nomes = list(dict.fromkeys([*grupos, *videos, *canais_com_login()]))
+    print(f"painel {_local(agora)}  (teto considerado: {max_24h}/24h por canal)")
+    for nome in nomes:
+        usar_canal(nome)
+        do_canal = grupos.get(nome, [])
+        print(f"\n== canal {nome}: {_login_info(nome, agora)}")
+        campanhas = ", ".join(p.stem for p in do_canal) or "nenhuma (não recebe posts)"
+        print(f"   campanhas: {campanhas}")
+        recentes = enviados_24h(planos, agora=agora, canal=nome)
+        vaga = "livre agora" if len(recentes) < max_24h else f"próxima às {_vaga_em(recentes, max_24h).astimezone():%H:%M (%d/%m)}"
+        pausa = pausada_ate(agora, canal=nome)
+        print(f"   teto: {len(recentes)}/{max_24h} nas últimas 24h, {vaga}; "
+              f"pausa: {'até ' + _local(pausa) if pausa else 'não'}")
+        if do_canal:
+            ordem, ultimo = montar_fila(do_canal, canal=nome)
+            por_campanha: dict[str, int] = {}
+            for plano, _, _, _ in ordem:
+                chave = Path(plano["saida_dir"]).parent.name
+                por_campanha[chave] = por_campanha.get(chave, 0) + 1
+            detalhe = ", ".join(f"{k} {v}" for k, v in por_campanha.items())
+            print(f"   fila: {len(ordem)} renderizados pendentes ({detalhe or '-'}); último agendado {_local(ultimo)}")
+        ultimos = eventos(nome, ultimos=200)
+        rodadas = [e for e in ultimos if e["tipo"] in ("rodada", "teto", "pausado", "vazia", "erro")]
+        if rodadas:
+            e = rodadas[-1]
+            extra = ", ".join(f"{k}={v}" for k, v in e.items() if k not in ("em", "canal", "tipo", "mensagem"))
+            print(f"   última rodada: {_local(_quando_iso(e['em']))} {e['tipo']} {extra}".rstrip())
+        limites = [e for e in ultimos if e["tipo"] == "erro" and e.get("erro") == "upload"]
+        if limites:
+            print(f"   limite do canal já visto: recusou depois de {limites[-1].get('aceitos_24h')} envios em 24h "
+                  f"({_local(_quando_iso(limites[-1]['em']))})")
+        ids = videos.get(nome, {})
+        if not com_api or not ids:
+            continue
+        try:
+            stats = _estatisticas(list(ids))
+        except SystemExit as erro:
+            print(f"   API: {erro}")
+            continue
+        publicos = [(int((i.get("statistics") or {}).get("viewCount") or 0), ids[v]) for v, i in stats.items()
+                    if (i.get("status") or {}).get("privacyStatus") == "public"]
+        agendados = sum(1 for i in stats.values() if (i.get("status") or {}).get("publishAt"))
+        publicos.sort(reverse=True)
+        total = sum(v for v, _ in publicos)
+        melhores = ", ".join(f"{n} {v}" for v, n in publicos[:3])
+        print(f"   vídeos: {len(publicos)} públicos, {agendados} agendados; views {total}; "
+              f"média {total / len(publicos) if publicos else 0:.1f}; melhores: {melhores or '-'}")
+        try:
+            inicio = (agora - timedelta(days=28)).date().isoformat()
+            origem = _relatorio(startDate=inicio, endDate=agora.date().isoformat(), metrics="views",
+                                dimensions="insightTrafficSourceType")
+        except SystemExit as erro:
+            print(f"   origem (28d): indisponível ({str(erro)[:120]})")
+            continue
+        soma = sum(v for _, v in origem) or 0
+        shorts = sum(v for t, v in origem if t == "SHORTS")
+        fontes = ", ".join(f"{t.lower()} {v}" for t, v in sorted(origem, key=lambda r: -r[1]))
+        feed = f"{shorts / soma:.0%}" if soma else "-"
+        print(f"   origem (28d, ~2 dias de atraso): feed de Shorts {feed}; {fontes or 'sem dados'}")
 
 
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # console do Windows é cp1252
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("login")
-    sub.add_parser("canal")
-    org = sub.add_parser("organizar")
+    def com_canal(nome: str, **kw):
+        sp = sub.add_parser(nome, **kw)
+        sp.add_argument("--canal", default=CANAL_PADRAO, help=f"qual canal (padrão: {CANAL_PADRAO}, o @sixgtacut)")
+        return sp
+
+    com_canal("login")
+    com_canal("canal")
+    ban = com_canal("banner", help="sobe e aplica o banner do canal (JPEG/PNG, 2560x1440)")
+    ban.add_argument("imagem", type=Path)
+    org = com_canal("organizar")
     org.add_argument("--descricao", required=True)
     org.add_argument("--palavras", default="")
     org.add_argument("--idioma", default="en")
@@ -623,14 +903,20 @@ def main(argv: list[str] | None = None) -> int:
     fl.add_argument("--a-cada", type=float, default=2.5)
     fl.add_argument("--janela", default="10-23")
     fl.add_argument("--com", help="só clipes cujo id contém isso (ex.: v2)")
-    fl.add_argument("--max-24h", type=int, default=4, help="teto de envios nas últimas 24h, somando todas as campanhas")
+    fl.add_argument("--max-24h", type=int, default=4, help="teto de envios nas últimas 24h POR CANAL, somando as campanhas dele")
     fl.add_argument("--dry-run", action="store_true", help="só mostra o que enviaria, sem chamar a API")
     an = sub.add_parser("analise", help="retenção e origem das views (feed de Shorts etc.)")
     an.add_argument("planos", type=Path, nargs="+")
     st = sub.add_parser("status")
     st.add_argument("plano", type=Path)
+    pn = sub.add_parser("painel", help="login, teto, pausa, fila, views e origem de cada canal")
+    pn.add_argument("planos", type=Path, nargs="+")
+    pn.add_argument("--max-24h", type=int, default=4)
+    pn.add_argument("--sem-api", action="store_true", help="só o que está no disco, sem chamar o YouTube")
     args = parser.parse_args(argv)
 
+    if getattr(args, "canal", None):
+        usar_canal(args.canal)
     if args.cmd == "login":
         login()
     elif args.cmd == "canal":
@@ -647,6 +933,10 @@ def main(argv: list[str] | None = None) -> int:
         analise(args.planos)
     elif args.cmd == "status":
         status(args.plano)
+    elif args.cmd == "banner":
+        banner(args.imagem)
+    elif args.cmd == "painel":
+        painel(args.planos, args.max_24h, com_api=not args.sem_api)
     return 0
 
 

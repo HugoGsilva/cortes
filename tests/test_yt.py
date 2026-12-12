@@ -9,6 +9,8 @@ import pytest
 
 from app import yt
 
+_ACESSO_REAL = yt._acesso  # guardado antes do fixture trocar por um token falso
+
 
 @pytest.fixture(autouse=True)
 def sem_rede(monkeypatch, tmp_path):
@@ -18,6 +20,10 @@ def sem_rede(monkeypatch, tmp_path):
     monkeypatch.setattr(urllib.request, "urlopen", proibido)
     monkeypatch.setattr(yt, "_acesso", lambda: "token-falso")
     monkeypatch.setattr(yt, "PAUSA", tmp_path / "dados" / "fila_pausa.json")
+    monkeypatch.setattr(yt, "CONTA", tmp_path / "dados" / "youtube_local.json")
+    monkeypatch.setattr(yt, "CONTAS", tmp_path / "dados" / "contas")
+    monkeypatch.setattr(yt, "EVENTOS", tmp_path / "dados" / "eventos.jsonl")
+    monkeypatch.setattr(yt, "_canal", yt.CANAL_PADRAO)
 
 
 def _http(code, corpo):
@@ -32,7 +38,7 @@ def _youtube(code, reason, message):
 LIMITE = ("uploadLimitExceeded", "The user has exceeded the number of videos they may upload.")
 
 
-def _plano(tmp_path, nome, ids, publicados=None, renderizados=None):
+def _plano(tmp_path, nome, ids, publicados=None, renderizados=None, canal=None):
     saida = tmp_path / nome / "saida"
     saida.mkdir(parents=True)
     for clipe_id in ids if renderizados is None else renderizados:
@@ -41,6 +47,7 @@ def _plano(tmp_path, nome, ids, publicados=None, renderizados=None):
         (saida / "publicados.json").write_text(json.dumps(publicados), encoding="utf-8")
     caminho = tmp_path / f"{nome}.json"
     caminho.write_text(json.dumps({
+        **({"canal": canal} if canal else {}),
         "saida_dir": str(saida),
         "hashtags": "#live",
         "clipes": [
@@ -166,7 +173,8 @@ def test_fila_respeita_max_e_grava_enviado_em(tmp_path, uploads, capsys):
     assert "enviado_em" not in registro["velho"]  # registros antigos continuam como estavam
     for clipe_id in ("a1", "a2"):
         info = registro[clipe_id]
-        assert set(info) == {"video_id", "url", "publica_em", "enviado_em"}
+        assert set(info) == {"video_id", "url", "publica_em", "enviado_em", "canal"}
+        assert info["canal"] == yt.CANAL_PADRAO
         assert datetime.fromisoformat(info["enviado_em"]) <= datetime.now(timezone.utc)
         assert info["publica_em"].endswith("Z")  # agendado (privado com publishAt)
     assert "ok: 2 enviados, 1 na fila" in capsys.readouterr().out
@@ -179,7 +187,7 @@ def test_limite_do_canal_pausa_e_proximas_rodadas_saem_sem_tentar(tmp_path, uplo
     yt.fila([a], maximo=4, fuso="America/New_York", a_cada=1.3, janela=(10, 23))
     saida = capsys.readouterr().out
     assert [f[0] for f in feitos] == ["a1"]
-    assert "uploadLimitExceeded" in saida and "1 enviados, 2 na fila" in saida and "pausada até" in saida
+    assert "uploadLimitExceeded" in saida and "1 enviados, 2 na fila" in saida and "Canal pausado até" in saida
     ate = yt.pausada_ate()
     assert ate is not None and ate > datetime.now(timezone.utc) + timedelta(hours=23)
 
@@ -287,3 +295,92 @@ def test_dry_run_mostra_teto_sem_enviar(tmp_path, monkeypatch, capsys):
     assert "2/3 enviados nas últimas 24h; enviaria 1" in saida and "a1" in saida and "a2" not in saida
     yt.main(["fila", str(a), "--max", "4", "--max-24h", "2", "--dry-run"])
     assert "(dry-run) = teto diário atingido (2/2" in capsys.readouterr().out
+
+
+# ---------- vários canais ----------
+
+def _fila(planos, **kw):
+    yt.fila(planos, maximo=kw.pop("maximo", 4), fuso="America/New_York", a_cada=1.3, janela=None, **kw)
+
+
+def test_nome_de_canal_e_arquivos_por_canal(tmp_path):
+    assert yt._arquivo_conta(yt.CANAL_PADRAO) == yt.CONTA
+    assert yt._arquivo_conta("country") == yt.CONTAS / "country.json"
+    assert yt._arquivo_pausa("country").name == "fila_pausa_country.json"
+    with pytest.raises(SystemExit):
+        yt.usar_canal("../fora")
+
+
+def test_cada_canal_tem_o_proprio_teto_e_registro(tmp_path, uploads, capsys):
+    feitos, _ = uploads
+    # Envios recentes do canal antigo (registro sem "canal") não ocupam o teto do canal novo.
+    antigos = {f"v{i}": _registro_enviado(1) for i in range(4)}
+    a = _plano(tmp_path, "a", ["a1", "a2"], publicados=antigos, canal="country")
+    b = _plano(tmp_path, "b", ["b1", "b2"], canal="vocal")
+    _fila([a, b], max_24h=1)
+    assert [f[0] for f in feitos] == ["a1", "b1"]
+    assert _publicados(a)["a1"]["canal"] == "country" and _publicados(b)["b1"]["canal"] == "vocal"
+    saida = capsys.readouterr().out
+    assert "== canal country" in saida and "== canal vocal" in saida
+    assert len(yt.enviados_24h([a], canal="country")) == 1 and len(yt.enviados_24h([a], canal="gta")) == 4
+    tipos = [(e["canal"], e["tipo"]) for e in yt.eventos()]
+    assert ("country", "envio") in tipos and ("vocal", "rodada") in tipos
+
+
+def test_limite_de_um_canal_pausa_so_ele(tmp_path, uploads, capsys):
+    feitos, respostas = uploads
+    a = _plano(tmp_path, "a", ["a1", "a2"], canal="country")
+    b = _plano(tmp_path, "b", ["b1"], canal="vocal")
+    respostas += [None, yt._erro_google(_youtube(400, *LIMITE))]
+    _fila([a, b])
+    assert [f[0] for f in feitos] == ["a1", "b1"]
+    assert yt.pausada_ate(canal="country") is not None and yt.pausada_ate(canal="vocal") is None
+    erro = [e for e in yt.eventos("country") if e["tipo"] == "erro"][0]
+    assert erro["erro"] == "upload" and erro["aceitos_24h"] == 1
+    assert "depois de 1 envios em 24h" in capsys.readouterr().out
+
+
+def test_cota_do_projeto_para_todos_os_canais(tmp_path, uploads):
+    feitos, respostas = uploads
+    a = _plano(tmp_path, "a", ["a1"], canal="country")
+    b = _plano(tmp_path, "b", ["b1"], canal="vocal")
+    respostas.append(yt._erro_google(_youtube(403, "quotaExceeded", "quota")))
+    _fila([a, b])
+    assert feitos == []
+
+
+def test_login_vencido_num_canal_nao_impede_os_outros(tmp_path, uploads, capsys):
+    feitos, respostas = uploads
+    a = _plano(tmp_path, "a", ["a1"], canal="country")
+    b = _plano(tmp_path, "b", ["b1"], canal="vocal")
+    respostas.append(yt._erro_google(_http(400, {"error": "invalid_grant", "error_description": "expired"})))
+    with pytest.raises(yt.ErroYouTube):
+        _fila([a, b])
+    assert [f[0] for f in feitos] == ["b1"]
+    assert "login --canal country" in capsys.readouterr().out
+
+
+def test_canal_sem_login_vira_erro_de_token():
+    yt.usar_canal("novo")
+    with pytest.raises(yt.ErroYouTube) as info:
+        _ACESSO_REAL()
+    assert info.value.tipo() == "token" and "login --canal novo" in str(info.value)
+
+
+def test_painel_sem_api_mostra_cada_canal(tmp_path, capsys):
+    agora = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
+    yt.CONTAS.mkdir(parents=True)
+    (yt.CONTAS / "country.json").write_text(json.dumps({
+        "refresh_token": "x", "canal_nome": "Front Row Country",
+        "login_em": (agora - timedelta(days=6, hours=12)).isoformat(),
+    }), encoding="utf-8")
+    recente = {"x": {"video_id": "v", "url": "u", "publica_em": "2026-12-18T15:00:00+00:00",
+                     "enviado_em": (agora - timedelta(hours=2)).isoformat(), "canal": "country"}}
+    a = _plano(tmp_path, "a", ["a1", "a2"], publicados=recente, canal="country")
+    b = _plano(tmp_path, "b", ["b1"], canal="vocal")
+    yt.painel([a, b], max_24h=4, com_api=False, agora=agora)
+    saida = capsys.readouterr().out
+    assert "== canal country: 'Front Row Country'" in saida and "RENOVAR" in saida
+    assert "teto: 1/4 nas últimas 24h, livre agora" in saida
+    assert "fila: 2 renderizados pendentes (a 2)" in saida
+    assert "== canal vocal: SEM LOGIN (rode `python -m app.yt login --canal vocal`)" in saida
