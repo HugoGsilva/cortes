@@ -417,3 +417,17 @@ def test_upload_real_pede_a_parte_de_promocao(monkeypatch, tmp_path):
         yt._upload(video, {"title": "t"}, {"privacyStatus": "private"}, {"paidProductPlacementDetails": {"hasPaidProductPlacement": True}})
     assert "part=snippet,status,paidProductPlacementDetails" in pedidos[0].full_url
     assert json.loads(pedidos[0].data)["paidProductPlacementDetails"] == {"hasPaidProductPlacement": True}
+
+
+def test_envios_antigos_de_campanha_que_mudou_de_canal_ainda_contam(tmp_path, uploads):
+    feitos, _ = uploads
+    longe = (datetime.now(timezone.utc) + timedelta(days=2)).replace(microsecond=0)
+    # kameron subiu 3 no gta (registro sem "canal") e agora pertence ao country.
+    antigos = {f"k{i}": {**_registro_enviado(2), "publica_em": longe.isoformat()} for i in range(3)}
+    k = _plano(tmp_path, "k", ["k9"], publicados=antigos, canal="country")
+    o = _plano(tmp_path, "o", ["o1", "o2"], canal=yt.CANAL_PADRAO)
+    _fila([k, o], max_24h=4)
+    enviados_gta = [f[0] for f in feitos if f[0].startswith("o")]
+    assert enviados_gta == ["o1"]  # só 1 vaga: 3 dos 4 já foram usados pelo kameron no gta
+    publica = datetime.fromisoformat(_publicados(o)["o1"]["publica_em"].replace("Z", "+00:00"))
+    assert publica > longe  # agenda depois do último post já marcado no canal
