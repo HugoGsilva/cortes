@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import secrets
 import sys
@@ -55,7 +56,9 @@ EVENTOS = DADOS / "eventos.jsonl"
 # ID do YouTube esperado para cada canal: o login e a fila recusam qualquer outro
 # (em 12/12 um login caiu no canal pessoal ao escolher a conta errada na tela do Google).
 CANAIS = Path("canais.json")  # uma linha JSON por acontecimento da fila (lido pelo `painel`)
-LOGIN_DIAS = 7  # app OAuth em modo de teste: o refresh token vence 7 dias depois do login
+LOGIN_DIAS = 7
+# Horários que gente lê (log, painel) saem no fuso do dono, inclusive no servidor, que roda em UTC.
+FUSO_DONO = ZoneInfo(os.environ.get("FILA_FUSO", "America/Sao_Paulo"))  # app OAuth em modo de teste: o refresh token vence 7 dias depois do login
 _canal = CANAL_PADRAO  # canal das chamadas à API (trocado por usar_canal)
 PAUSA_HORAS = 24
 # A tarefa roda nos mesmos horários todo dia: uma pausa gravada às 16:00:02 não pode
@@ -582,7 +585,7 @@ def pausar(motivo: str, agora: datetime | None = None, canal: str | None = None)
 
 
 def _local(quando: datetime) -> str:
-    return quando.astimezone().strftime("%d/%m/%Y %H:%M")
+    return quando.astimezone(FUSO_DONO).strftime("%d/%m/%Y %H:%M")
 
 
 def _do_canal(info: dict, canal: str | None) -> bool:
@@ -707,7 +710,7 @@ def _fila_canal(
     if not vagas:
         proxima = _vaga_em(recentes, max_24h)
         linha = (f"= teto diário atingido ({len(recentes)}/{max_24h} nas últimas 24h), "
-                 f"próximo envio possível às {proxima.astimezone():%H:%M (%d/%m)}")
+                 f"próximo envio possível às {proxima.astimezone(FUSO_DONO):%H:%M (%d/%m)}")
         if not dry_run:
             print(linha)
             _evento("teto", enviados_24h=len(recentes), max_24h=max_24h, proxima=proxima.isoformat(timespec="seconds"))
@@ -870,7 +873,7 @@ def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: da
         campanhas = ", ".join(p.stem for p in do_canal) or "nenhuma (não recebe posts)"
         print(f"   campanhas: {campanhas}")
         recentes = enviados_24h(planos, agora=agora, canal=nome)
-        vaga = "livre agora" if len(recentes) < max_24h else f"próxima às {_vaga_em(recentes, max_24h).astimezone():%H:%M (%d/%m)}"
+        vaga = "livre agora" if len(recentes) < max_24h else f"próxima às {_vaga_em(recentes, max_24h).astimezone(FUSO_DONO):%H:%M (%d/%m)}"
         pausa = pausada_ate(agora, canal=nome)
         print(f"   teto: {len(recentes)}/{max_24h} nas últimas 24h, {vaga}; "
               f"pausa: {'até ' + _local(pausa) if pausa else 'não'}")
