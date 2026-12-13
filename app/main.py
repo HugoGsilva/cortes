@@ -432,20 +432,27 @@ def fila_lista(_auth_ok: None = Depends(_auth)) -> dict:
 
 
 @app.put("/fila/arquivo")
-async def fila_enviar(caminho: str, request: Request, _auth_ok: None = Depends(_auth)) -> dict:
+async def fila_enviar(
+    caminho: str, request: Request, parte: int = 0, ultima: bool = True, _auth_ok: None = Depends(_auth),
+) -> dict:
+    """Arquivo grande vai em partes (o proxy corta requisições que passam de ~60 s): a parte 0
+    começa o .parcial, as seguintes acrescentam e a `ultima` troca pelo arquivo final."""
     try:
         destino = fila_vps.caminho_seguro(data_dir, caminho, escrita=True)
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_name(destino.name + ".parcial")
+    if parte > 0 and not tmp.is_file():
+        raise HTTPException(status_code=409, detail="parte fora de ordem: comece pela parte 0")
     total = 0
-    with tmp.open("wb") as arquivo:
+    with tmp.open("wb" if parte == 0 else "ab") as arquivo:
         async for pedaco in request.stream():
             arquivo.write(pedaco)
             total += len(pedaco)
-    tmp.replace(destino)
-    return {"ok": True, "caminho": caminho, "bytes": total}
+    if ultima:
+        tmp.replace(destino)
+    return {"ok": True, "caminho": caminho, "parte": parte, "bytes": total, "tamanho": (destino if ultima else tmp).stat().st_size}
 
 
 @app.get("/fila/arquivo")
