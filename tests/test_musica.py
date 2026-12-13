@@ -98,3 +98,15 @@ def test_quebra_de_linha_nao_deixa_emoji_sozinho():
     assert len(linhas) > 1
     assert all(linha.strip() != "🔥" for linha in linhas)
     assert all(escritor.largura(l) <= 300 or " " not in l.replace(" 🔥", "") for l in linhas)
+
+
+def test_clipe_pronto_nao_exige_texto_e_so_e_copiado(tmp_path):
+    fonte = tmp_path / "fonte"; fonte.mkdir()
+    (fonte / "pronto.mp4").write_bytes(b"video da campanha")
+    plano = _salvar(tmp_path, [{"id": "p1", "fonte": "pronto.mp4", "inicio": 0, "fim": 0, "layout": "pronto",
+                                "texto": "", "titulo": "t", "pronto": True}],
+                    duracao_minima=15, fonte_dir=str(fonte), saida_dir=str(tmp_path / "saida"))
+    _, (clipe,) = carregar_plano(plano)
+    assert clipe.pronto
+    assert musica.main([str(plano)]) == 0
+    assert (tmp_path / "saida" / "p1.mp4").read_bytes() == b"video da campanha"

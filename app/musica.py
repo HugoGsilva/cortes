@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,6 +52,7 @@ class Clipe:
     foco_y: float = 0.5  # para onde o zoom puxa na vertical (0 = topo)
     legendas: list | None = None  # [[ini, fim, "letra"], ...] em segundos relativos ao clipe
     legenda_y: int = 1300  # centro vertical da letra
+    pronto: bool = False  # vídeo final já entregue pela campanha: só copia para a saída, sem renderizar
 
     def hashtags_de(self, plano: dict) -> str:
         return self.hashtags if self.hashtags is not None else plano.get("hashtags", "")
@@ -69,6 +71,9 @@ def carregar_plano(caminho: Path) -> tuple[dict, list[Clipe]]:
     clipes = []
     for bruto in plano["clipes"]:
         clipe = Clipe(**bruto)
+        if clipe.pronto:
+            clipes.append(clipe)  # entregue pela campanha: texto, layout e duração vêm no próprio vídeo
+            continue
         if clipe.layout not in LAYOUTS:
             raise ValueError(f"{clipe.id}: layout '{clipe.layout}' não existe ({', '.join(sorted(LAYOUTS))})")
         if clipe.duracao < minimo:
@@ -326,6 +331,10 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         for clipe in clipes:
             saida = saida_dir / f"{clipe.id}.mp4"
+            if clipe.pronto:
+                print(f"> {saida.name}  (pronto da campanha, copiado)", flush=True)
+                shutil.copyfile(fonte_dir / clipe.fonte, saida)
+                continue
             print(f"> {saida.name}  ({clipe.inicio}s-{clipe.fim}s, {clipe.layout})", flush=True)
             renderizar(clipe, fonte_dir / clipe.fonte, saida, Path(tmp))
     escrever_post(plano, carregar_plano(args.plano)[1], saida_dir / "post.md")

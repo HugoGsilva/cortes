@@ -387,10 +387,14 @@ def banner(imagem: Path) -> None:
 
 # ---------- vídeos ----------
 
-def _upload(video: Path, snippet: dict, status: dict) -> str:
-    corpo = json.dumps({"snippet": snippet, "status": status}).encode()
+def _partes(extra: dict | None) -> list[str]:
+    return ["snippet", "status", *(extra or {})]
+
+
+def _upload(video: Path, snippet: dict, status: dict, extra: dict | None = None) -> str:
+    corpo = json.dumps({"snippet": snippet, "status": status, **(extra or {})}).encode()
     inicio = urllib.request.Request(
-        f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part={','.join(_partes(extra))}",
         data=corpo,
         method="POST",
         headers={
@@ -488,9 +492,12 @@ def _enviar(plano: dict, clipe, quando: datetime | None, feitos: dict, caminho: 
     else:
         status["privacyStatus"] = "private"
         status["publishAt"] = quando.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    # Campanha paga por view é promoção paga. Desde 16/11/2026 a API não presume nada se o campo
+    # faltar, então sempre declaramos; um plano sem patrocínio pode pôr "promocao_paga": false.
+    extra = {"paidProductPlacementDetails": {"hasPaidProductPlacement": bool(plano.get("promocao_paga", True))}}
     video = Path(plano["saida_dir"]) / f"{clipe.id}.mp4"
     print(f"> {clipe.id}: enviando ({video.stat().st_size // 1_000_000} MB)...", flush=True)
-    video_id = _upload(video, snippet, status)
+    video_id = _upload(video, snippet, status, extra)
     enviado_em = datetime.now(timezone.utc).isoformat(timespec="seconds")
     feitos[clipe.id] = {
         "video_id": video_id,

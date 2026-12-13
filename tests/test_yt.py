@@ -69,12 +69,12 @@ def uploads(monkeypatch):
     feitos = []
     respostas = []
 
-    def falso(video, snippet, status):
+    def falso(video, snippet, status, extra=None):
         if respostas:
             resposta = respostas.pop(0)
             if isinstance(resposta, BaseException):
                 raise resposta
-        feitos.append((video.stem, snippet, status))
+        feitos.append((video.stem, snippet, status, extra))
         return f"vid{len(feitos)}"
 
     monkeypatch.setattr(yt, "_upload", falso)
@@ -384,3 +384,36 @@ def test_painel_sem_api_mostra_cada_canal(tmp_path, capsys):
     assert "teto: 1/4 nas últimas 24h, livre agora" in saida
     assert "fila: 2 renderizados pendentes (a 2)" in saida
     assert "== canal vocal: SEM LOGIN (rode `python -m app.yt login --canal vocal`)" in saida
+
+
+# ---------- promoção paga ----------
+
+def test_envio_declara_promocao_paga_por_padrao_e_o_plano_pode_desligar(tmp_path, uploads):
+    feitos, _ = uploads
+    a = _plano(tmp_path, "a", ["a1"])
+    _fila([a])
+    assert feitos[-1][3] == {"paidProductPlacementDetails": {"hasPaidProductPlacement": True}}
+    dados = json.loads(a.read_text(encoding="utf-8"))
+    dados["promocao_paga"] = False
+    b = tmp_path / "b.json"
+    saida = tmp_path / "b" / "saida"; saida.mkdir(parents=True); (saida / "b1.mp4").write_bytes(b"x")
+    dados.update(saida_dir=str(saida), clipes=[{**dados["clipes"][0], "id": "b1"}])
+    b.write_text(json.dumps(dados), encoding="utf-8")
+    _fila([b])
+    assert feitos[-1][3]["paidProductPlacementDetails"]["hasPaidProductPlacement"] is False
+
+
+def test_upload_real_pede_a_parte_de_promocao(monkeypatch, tmp_path):
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"x")
+    pedidos = []
+
+    def captura(req, timeout):
+        pedidos.append(req)
+        raise _youtube(400, *LIMITE)
+
+    monkeypatch.setattr(urllib.request, "urlopen", captura)
+    with pytest.raises(yt.ErroYouTube):
+        yt._upload(video, {"title": "t"}, {"privacyStatus": "private"}, {"paidProductPlacementDetails": {"hasPaidProductPlacement": True}})
+    assert "part=snippet,status,paidProductPlacementDetails" in pedidos[0].full_url
+    assert json.loads(pedidos[0].data)["paidProductPlacementDetails"] == {"hasPaidProductPlacement": True}
