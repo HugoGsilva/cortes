@@ -1,0 +1,104 @@
+{
+  "canal": "vocal",
+  "campanha": "Cupid Theory: CT - COLORBLIND (AudioTree 2026)",
+  "url": "https://contentrewards.com/c/campaigns/4d2c7463-840f-4630-9dd7-5b1f9ad96723",
+  "material": "https://www.youtube.com/watch?v=R5GhYm4PgpM",
+  "regras": "ganchos de alta energia; 15 a 45 s; marcar @colorblindtx; material = sessão completa no Audiotree Live (só as músicas, sem a entrevista)",
+  "fonte_dir": ".data/campanhas/colorblind/fonte",
+  "saida_dir": ".data/campanhas/colorblind/saida",
+  "duracao_minima": 15,
+  "hashtags": "#colorblind #metalcore #audiotree",
+  "descricao_post": "Colorblind live on Audiotree Live @colorblindtx",
+  "clipes": [
+    {
+      "id": "01-chemical-warfare-breakdown",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 649.3,
+      "fim": 671.0,
+      "layout": "meme_escuro",
+      "texto": "wait for the scream 😳",
+      "titulo": "Colorblind - Chemical Warfare (live)",
+      "descricao": "Colorblind performing \"Chemical Warfare\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "02-ghosts-refrao",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 86.8,
+      "fim": 108.5,
+      "layout": "meme_escuro",
+      "texto": "his clean vocals live are unreal",
+      "titulo": "Colorblind - Ghosts (live on Audiotree)",
+      "descricao": "Colorblind performing \"Ghosts\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "03-letdown-final",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 326.3,
+      "fim": 351.5,
+      "layout": "meme_escuro",
+      "texto": "this band live is on another level 🔥",
+      "titulo": "Colorblind - Letdown (live)",
+      "descricao": "Colorblind performing \"Letdown\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "04-needle-eye-refrao",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 407.2,
+      "fim": 436.0,
+      "layout": "meme_escuro",
+      "texto": "this voice live 🤯",
+      "titulo": "Colorblind - Needle Eye (live on Audiotree)",
+      "descricao": "Colorblind performing \"Needle Eye\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "05-neversleep-refrao",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 777.8,
+      "fim": 800.9,
+      "layout": "meme_escuro",
+      "texto": "the way he sings this live 🔥",
+      "titulo": "Colorblind - Neversleep (live)",
+      "descricao": "Colorblind performing \"Neversleep\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "06-god-complex-pray",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 982.4,
+      "fim": 1012.8,
+      "layout": "meme_escuro",
+      "texto": "this chorus lives in my head now",
+      "titulo": "Colorblind - God Complex (live on Audiotree)",
+      "descricao": "Colorblind performing \"God Complex\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "07-letdown-refrao",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 238.8,
+      "fim": 260.0,
+      "layout": "meme_escuro",
+      "texto": "Colorblind on Audiotree hits so hard",
+      "titulo": "Colorblind - Letdown (live on Audiotree)",
+      "descricao": "Colorblind performing \"Letdown\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "08-neversleep-final",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 896.5,
+      "fim": 923.5,
+      "layout": "meme_escuro",
+      "texto": "the \"let's go\" at the end 🤘",
+      "titulo": "Colorblind - Neversleep ending (live)",
+      "descricao": "Colorblind performing \"Neversleep\" live on Audiotree Live @colorblindtx"
+    },
+    {
+      "id": "09-chemical-warfare-refrao",
+      "fonte": "Colorblind on Audiotree Live (Full Session) [R5GhYm4PgpM].mp4",
+      "inicio": 600.0,
+      "fim": 621.0,
+      "layout": "meme_escuro",
+      "texto": "heavy music fans need to hear this band",
+      "titulo": "Colorblind - Chemical Warfare (live on Audiotree)",
+      "descricao": "Colorblind performing \"Chemical Warfare\" live on Audiotree Live @colorblindtx"
+    }
+  ]
+}
