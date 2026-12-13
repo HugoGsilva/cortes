@@ -1,0 +1,114 @@
+{
+  "canal": "country",
+  "campanha": "Loop Artist Services: Connor McCutcheon \"Dopamine\" | New Pop Country",
+  "url": "https://contentrewards.com/c/campaigns/707fa9ec-d984-4711-a5e6-450f879d78e5",
+  "material": "https://www.dropbox.com/scl/fo/8h4u9ox736glyx56mmych/APOiRX-8bO9Ciaq2bobRSso?dl=0&rlkey=yec0v0etcdmfjht82b6qv3vie",
+  "regras": "só o som oficial de 'Dopamine' (os vídeos da pasta já são dublagem da faixa oficial; nada de áudio extra); marcar @connormccutcheonmusic; gancho no 1º segundo (começar no refrão); 15 a 60 s com texto na tela que dê motivo para assistir; contas em inglês; público >= 60% EUA/Canadá/Reino Unido/Austrália; post no ar por 30 dias; sem views compradas",
+  "fonte_dir": ".data/campanhas/connor/fonte",
+  "saida_dir": ".data/campanhas/connor/saida",
+  "duracao_minima": 15,
+  "hashtags": "#connormccutcheon #dopamine #countrymusic",
+  "descricao_post": "Connor McCutcheon - \"Dopamine\" @connormccutcheonmusic",
+  "clipes": [
+    {
+      "id": "01-final-praia",
+      "fonte": "reels/D33.mp4",
+      "inicio": 133.7,
+      "fim": 168.0,
+      "layout": "cheio",
+      "texto": "the last chorus of this song hits different ☀️",
+      "titulo": "Connor McCutcheon - Dopamine",
+      "texto_y": 230
+    },
+    {
+      "id": "02-refrao-praia-close",
+      "fonte": "reels/D36.mp4",
+      "inicio": 42.0,
+      "fim": 65.0,
+      "layout": "cheio",
+      "texto": "POV: you found your main source of good vibes 🫶",
+      "titulo": "Connor McCutcheon - Dopamine (official sound)",
+      "texto_y": 1250
+    },
+    {
+      "id": "03-refrao2-parede-dourada",
+      "fonte": "reels/D6.mp4",
+      "inicio": 83.2,
+      "fim": 107.5,
+      "layout": "cheio",
+      "texto": "send this to the person who's your dopamine",
+      "titulo": "Dopamine - Connor McCutcheon",
+      "texto_y": 1250
+    },
+    {
+      "id": "04-refrao-floresta",
+      "fonte": "reels/D42.mp4",
+      "inicio": 37.5,
+      "fim": 60.5,
+      "layout": "cheio",
+      "texto": "when they walk in and your whole mood changes ☀️",
+      "titulo": "Connor McCutcheon - Dopamine",
+      "texto_y": 1300
+    },
+    {
+      "id": "05-final-praia-camisa-branca",
+      "fonte": "reels/D28.mp4",
+      "inicio": 126.8,
+      "fim": 161.1,
+      "layout": "cheio",
+      "texto": "the end-of-summer song I didn't know I needed",
+      "titulo": "Connor McCutcheon - Dopamine (end of summer)",
+      "texto_y": 230
+    },
+    {
+      "id": "06-refrao2-rio-close",
+      "fonte": "reels/D23.mp4",
+      "inicio": 76.05,
+      "fim": 100.3,
+      "layout": "cheio",
+      "texto": "this song = falling for someone all over again",
+      "titulo": "Dopamine by Connor McCutcheon",
+      "texto_y": 1250
+    },
+    {
+      "id": "07-refrao-pedra-lago",
+      "fonte": "reels/D38.mp4",
+      "inicio": 42.0,
+      "fim": 65.0,
+      "layout": "cheio",
+      "texto": "tag the person who keeps taking your serotonin 🙃",
+      "titulo": "Connor McCutcheon - Dopamine",
+      "texto_y": 230
+    },
+    {
+      "id": "08-refrao2-rua-noite",
+      "fonte": "reels/D1.mp4",
+      "inicio": 79.65,
+      "fim": 103.95,
+      "layout": "cheio",
+      "texto": "new country-pop song stuck in my head all week",
+      "titulo": "Connor McCutcheon - Dopamine (new country pop)",
+      "texto_y": 230
+    },
+    {
+      "id": "09-refrao-lago-close",
+      "fonte": "reels/D40.mp4",
+      "inicio": 42.0,
+      "fim": 65.0,
+      "layout": "cheio",
+      "texto": "me thinking about you every 5 minutes",
+      "titulo": "Dopamine - Connor McCutcheon",
+      "texto_y": 1250
+    },
+    {
+      "id": "10-refrao2-praia-aberta",
+      "fonte": "reels/D31.mp4",
+      "inicio": 78.2,
+      "fim": 102.4,
+      "layout": "cheio",
+      "texto": "the feel-good song of the summer just dropped 🌊",
+      "titulo": "Connor McCutcheon - Dopamine",
+      "texto_y": 230
+    }
+  ]
+}
