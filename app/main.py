@@ -13,10 +13,11 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from starlette.concurrency import run_in_threadpool
 
-from app import scheduler, twitch, youtube
+from app import fila_vps, scheduler, twitch, youtube
 from app.ingest import vod_url
 from app.store import Store
 from app.worker import remove_job_files, run_forever
@@ -37,6 +38,7 @@ async def _lifespan(_app: FastAPI):
     store = Store(data_dir / "cortes.db")
     threading.Thread(target=run_forever, args=(store, data_dir), daemon=True).start()
     threading.Thread(target=scheduler.run_forever, args=(store, data_dir), daemon=True).start()
+    threading.Thread(target=fila_vps.run_forever, args=(data_dir,), daemon=True).start()
     yield
 
 
@@ -403,3 +405,68 @@ def _clip_path(job_id: str, index: int, suffix: str) -> Path:
     if not path.is_file():
         raise HTTPException(status_code=404, detail="clipe não encontrado")
     return path
+
+
+# ---------- fila das campanhas (antes rodava no PC) ----------
+
+@app.get("/fila/estado")
+def fila_estado(_auth_ok: None = Depends(_auth)) -> dict:
+    from datetime import datetime
+    return {
+        "ativa": fila_vps.ativa(data_dir),
+        "proxima_rodada": fila_vps.proxima_rodada(datetime.now(fila_vps.FUSO)).isoformat(),
+        "planos": fila_vps.planos(),
+        "args": fila_vps.ARGS,
+    }
+
+
+@app.post("/fila/ativa")
+def fila_ativa(payload: dict = Body(...), _auth_ok: None = Depends(_auth)) -> dict:
+    fila_vps.definir_ativa(data_dir, bool(payload.get("ativa")))
+    return {"ativa": fila_vps.ativa(data_dir)}
+
+
+@app.get("/fila/lista")
+def fila_lista(_auth_ok: None = Depends(_auth)) -> dict:
+    return fila_vps.lista(data_dir)
+
+
+@app.put("/fila/arquivo")
+async def fila_enviar(caminho: str, request: Request, _auth_ok: None = Depends(_auth)) -> dict:
+    try:
+        destino = fila_vps.caminho_seguro(data_dir, caminho, escrita=True)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_name(destino.name + ".parcial")
+    total = 0
+    with tmp.open("wb") as arquivo:
+        async for pedaco in request.stream():
+            arquivo.write(pedaco)
+            total += len(pedaco)
+    tmp.replace(destino)
+    return {"ok": True, "caminho": caminho, "bytes": total}
+
+
+@app.get("/fila/arquivo")
+def fila_baixar(caminho: str, _auth_ok: None = Depends(_auth)) -> FileResponse:
+    try:
+        origem = fila_vps.caminho_seguro(data_dir, caminho, escrita=False)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    if not origem.is_file():
+        raise HTTPException(status_code=404, detail="arquivo não encontrado")
+    return FileResponse(origem)
+
+
+@app.get("/fila/painel", response_class=PlainTextResponse)
+async def fila_painel(api: bool = True, _auth_ok: None = Depends(_auth)) -> str:
+    return await run_in_threadpool(fila_vps.painel, api)
+
+
+@app.post("/fila/rodada", response_class=PlainTextResponse)
+async def fila_rodada(dry_run: bool = True, _auth_ok: None = Depends(_auth)) -> str:
+    """Por padrão só simula. Rodada de verdade fora do horário exige dry_run=false e a fila ativa."""
+    if not dry_run and not fila_vps.ativa(data_dir):
+        raise HTTPException(status_code=409, detail="a fila está desligada: ative antes de rodar de verdade")
+    return await run_in_threadpool(fila_vps.rodada, data_dir, dry_run=dry_run)
