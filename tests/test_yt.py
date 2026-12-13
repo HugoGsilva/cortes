@@ -23,6 +23,7 @@ def sem_rede(monkeypatch, tmp_path):
     monkeypatch.setattr(yt, "CONTA", tmp_path / "dados" / "youtube_local.json")
     monkeypatch.setattr(yt, "CONTAS", tmp_path / "dados" / "contas")
     monkeypatch.setattr(yt, "EVENTOS", tmp_path / "dados" / "eventos.jsonl")
+    monkeypatch.setattr(yt, "CANAIS", tmp_path / "canais.json")
     monkeypatch.setattr(yt, "_canal", yt.CANAL_PADRAO)
 
 
@@ -431,3 +432,29 @@ def test_envios_antigos_de_campanha_que_mudou_de_canal_ainda_contam(tmp_path, up
     assert enviados_gta == ["o1"]  # só 1 vaga: 3 dos 4 já foram usados pelo kameron no gta
     publica = datetime.fromisoformat(_publicados(o)["o1"]["publica_em"].replace("Z", "+00:00"))
     assert publica > longe  # agenda depois do último post já marcado no canal
+
+
+# ---------- canal esperado ----------
+
+def test_canais_do_repo_tem_id_e_nome():
+    dados = json.loads(Path("canais.json").read_text(encoding="utf-8"))
+    assert {"gta", "country", "vocal"} <= set(dados)
+    assert all(v["id"].startswith("UC") and v["nome"] for v in dados.values())
+
+
+def test_fila_nao_envia_se_o_login_for_de_outro_canal(tmp_path, uploads, capsys):
+    feitos, _ = uploads
+    yt.CANAIS.write_text(json.dumps({"country": {"id": "UCcerto", "nome": "Front Row Country"},
+                                     "vocal": {"id": "UCvocal", "nome": "Live Vocal Moments"}}), encoding="utf-8")
+    yt.CONTAS.mkdir(parents=True)
+    (yt.CONTAS / "country.json").write_text(json.dumps({"refresh_token": "x", "canal_id": "UCpessoal"}), encoding="utf-8")
+    (yt.CONTAS / "vocal.json").write_text(json.dumps({"refresh_token": "x", "canal_id": "UCvocal"}), encoding="utf-8")
+    a = _plano(tmp_path, "a", ["a1"], canal="country")
+    b = _plano(tmp_path, "b", ["b1"], canal="vocal")
+    with pytest.raises(yt.ErroYouTube):
+        _fila([a, b])
+    assert [f[0] for f in feitos] == ["b1"]
+    assert "escolha 'Front Row Country'" in capsys.readouterr().out
+    assert yt.conferir_login("vocal") is None
+    yt.painel([a, b], com_api=False)
+    assert "CANAL ERRADO" in capsys.readouterr().out

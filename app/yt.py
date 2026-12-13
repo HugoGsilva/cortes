@@ -51,7 +51,10 @@ CANAL_PADRAO = "gta"
 CONTA = DADOS / "youtube_local.json"  # refresh token do canal padrão
 CONTAS = DADOS / "contas"
 PAUSA = DADOS / "fila_pausa.json"  # {"pausado_ate": ...} depois que o canal bateu o limite diário
-EVENTOS = DADOS / "eventos.jsonl"  # uma linha JSON por acontecimento da fila (lido pelo `painel`)
+EVENTOS = DADOS / "eventos.jsonl"
+# ID do YouTube esperado para cada canal: o login e a fila recusam qualquer outro
+# (em 12/12 um login caiu no canal pessoal ao escolher a conta errada na tela do Google).
+CANAIS = Path("canais.json")  # uma linha JSON por acontecimento da fila (lido pelo `painel`)
 LOGIN_DIAS = 7  # app OAuth em modo de teste: o refresh token vence 7 dias depois do login
 _canal = CANAL_PADRAO  # canal das chamadas à API (trocado por usar_canal)
 PAUSA_HORAS = 24
@@ -98,6 +101,25 @@ def usar_canal(nome: str) -> None:
 def _arquivo_conta(canal: str | None = None) -> Path:
     canal = canal or _canal
     return CONTA if canal == CANAL_PADRAO else CONTAS / f"{canal}.json"
+
+
+def canal_esperado(canal: str | None = None) -> dict | None:
+    if not CANAIS.is_file():
+        return None
+    return json.loads(CANAIS.read_text(encoding="utf-8")).get(canal or _canal)
+
+
+def conferir_login(canal: str | None = None) -> str | None:
+    """Motivo para NÃO usar o login gravado do canal (None = ok): ele precisa ser do canal esperado."""
+    esperado = canal_esperado(canal)
+    arquivo = _arquivo_conta(canal)
+    if not esperado or not arquivo.is_file():
+        return None
+    gravado = json.loads(arquivo.read_text(encoding="utf-8")).get("canal_id")
+    if gravado and gravado != esperado["id"]:
+        return (f"o login de '{canal or _canal}' é de outro canal do YouTube; o esperado é '{esperado['nome']}'. "
+                f"Rode `python -m app.yt login --canal {canal or _canal}` e escolha '{esperado['nome']}'.")
+    return None
 
 
 def canal_do_plano(plano: dict) -> str:
@@ -216,6 +238,11 @@ def login() -> None:
     _salvar_conta(token, novo_login=True)
     item = _mine("snippet")
     nome = item["snippet"]["title"]
+    esperado = canal_esperado()
+    if esperado and item["id"] != esperado["id"]:
+        _arquivo_conta().unlink()
+        raise SystemExit(f"login recusado: você escolheu '{nome}', mas '{_canal}' é o canal '{esperado['nome']}'. "
+                         f"Rode o login de novo e escolha '{esperado['nome']}'.")
     # Login no canal errado (escolheu outra conta de marca na tela do Google) estragaria a fila.
     for outro in canais_com_login():
         if outro != _canal:
@@ -664,6 +691,11 @@ def _fila_canal(
     # Teto e último horário contam os envios do canal em TODAS as campanhas (historico), não só
     # nas ligadas a ele agora: o kameron saiu do gta mas os envios dele lá continuam valendo.
     historico = historico if historico is not None else planos
+    problema = conferir_login()
+    if problema and not dry_run:
+        print(f"! {problema} Nada enviado neste canal.")
+        _evento("erro", erro="canal_errado", mensagem=problema[:300])
+        raise ErroYouTube(problema, motivo="invalid_grant")
     pausa = pausada_ate()
     if pausa and not dry_run:
         print(f"= fila pausada até {_local(pausa)} (limite diário de uploads do canal); nada tentado. "
@@ -809,6 +841,9 @@ def _login_info(nome: str, agora: datetime) -> str:
     arquivo = _arquivo_conta(nome)
     if not arquivo.is_file():
         return f"SEM LOGIN (rode `python -m app.yt login --canal {nome}`)"
+    problema = conferir_login(nome)
+    if problema:
+        return f"CANAL ERRADO  << {problema}"
     conta = json.loads(arquivo.read_text(encoding="utf-8"))
     titulo = f"'{conta['canal_nome']}', " if conta.get("canal_nome") else ""
     if not conta.get("login_em"):
