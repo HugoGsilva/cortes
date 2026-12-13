@@ -66,9 +66,23 @@ def _planos() -> list[Path]:
     return sorted(Path("campanhas").glob("*.json"))
 
 
+PARTE = 8 * 1024 * 1024  # bem abaixo do que sobe em ~60 s (o proxy do Dokploy corta requisições mais longas)
+
+
 def _subir(local: Path, remoto: str) -> None:
+    tamanho = local.stat().st_size
+    partes = max(1, -(-tamanho // PARTE))
     with local.open("rb") as arquivo:
-        _pedir("PUT", f"/fila/arquivo?caminho={_q(remoto)}", dados=arquivo, tamanho=local.stat().st_size)
+        for i in range(partes):
+            bloco = arquivo.read(PARTE)
+            for tentativa in range(3):
+                try:
+                    _pedir("PUT", f"/fila/arquivo?caminho={_q(remoto)}&parte={i}&ultima={'true' if i == partes - 1 else 'false'}",
+                           dados=bloco, tamanho=len(bloco), timeout=120)
+                    break
+                except (urllib.error.URLError, TimeoutError, ConnectionError) as erro:
+                    if tentativa == 2:
+                        raise SystemExit(f"falhou ao mandar {remoto} (parte {i + 1}/{partes}): {erro}") from erro
 
 
 def estado() -> dict:
@@ -85,7 +99,11 @@ def enviar(com_estado: bool = False, clipes: bool = True) -> None:
         for caminho in _planos():
             plano, lista_clipes = carregar_plano(caminho)
             saida = Path(plano["saida_dir"])
+            registro = saida / "publicados.json"
+            feitos = json.loads(registro.read_text(encoding="utf-8")) if registro.is_file() else {}
             for clipe in lista_clipes:
+                if clipe.id in feitos:
+                    continue  # já foi para o YouTube: o servidor não precisa do arquivo
                 local = saida / f"{clipe.id}.mp4"
                 remoto = remoto_de(plano, local.name)
                 if local.is_file() and la.get(remoto) != local.stat().st_size:
