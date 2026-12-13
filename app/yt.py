@@ -562,17 +562,23 @@ def _do_canal(info: dict, canal: str | None) -> bool:
     return canal is None or canal_do_registro(info) == canal
 
 
-def montar_fila(planos: list[Path], com: str | None = None, canal: str | None = None) -> tuple[list, datetime]:
+def montar_fila(
+    planos: list[Path], com: str | None = None, canal: str | None = None, historico: list[Path] | None = None,
+) -> tuple[list, datetime]:
     """Pendentes já renderizados de todos os planos, intercalados (um de cada campanha
-    por vez), e o horário do último post já agendado no canal (só posts desse canal contam)."""
+    por vez), e o horário do último post já agendado no canal. O último horário olha os registros
+    de `historico` (padrão: os próprios planos), porque uma campanha que mudou de canal guarda
+    posts antigos do canal anterior."""
     carregados = []
     ultimo = datetime.now(timezone.utc)
-    for p in planos:
-        plano, clipes = carregar_plano(p)
-        feitos, caminho = _registro(p)
+    for p in historico if historico is not None else planos:
+        feitos, _ = _registro(p)
         for info in feitos.values():
             if "estacionado" not in info and _do_canal(info, canal):  # estacionado não ocupa horário
                 ultimo = max(ultimo, _quando_iso(info["publica_em"]))
+    for p in planos:
+        plano, clipes = carregar_plano(p)
+        feitos, caminho = _registro(p)
         # Só entra na fila o que já foi renderizado.
         pendentes = [
             c for c in clipes
@@ -642,7 +648,7 @@ def fila(
         if len(grupos) > 1:
             print(f"== canal {nome}")
         try:
-            _fila_canal(do_canal, maximo, fuso, a_cada, janela, com, dry_run, max_24h)
+            _fila_canal(do_canal, maximo, fuso, a_cada, janela, com, dry_run, max_24h, historico=planos)
         except CotaEsgotada:
             break
         except SystemExit as erro:
@@ -653,15 +659,18 @@ def fila(
 
 def _fila_canal(
     planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None,
-    com: str | None, dry_run: bool, max_24h: int,
+    com: str | None, dry_run: bool, max_24h: int, historico: list[Path] | None = None,
 ) -> None:
+    # Teto e último horário contam os envios do canal em TODAS as campanhas (historico), não só
+    # nas ligadas a ele agora: o kameron saiu do gta mas os envios dele lá continuam valendo.
+    historico = historico if historico is not None else planos
     pausa = pausada_ate()
     if pausa and not dry_run:
         print(f"= fila pausada até {_local(pausa)} (limite diário de uploads do canal); nada tentado. "
               f"Para forçar, apague {_arquivo_pausa()}.")
         _evento("pausado", ate=pausa.isoformat(timespec="seconds"))
         return
-    recentes = enviados_24h(planos, canal=_canal)
+    recentes = enviados_24h(historico, canal=_canal)
     vagas = max(max_24h - len(recentes), 0)
     if not vagas:
         proxima = _vaga_em(recentes, max_24h)
@@ -672,7 +681,7 @@ def _fila_canal(
             _evento("teto", enviados_24h=len(recentes), max_24h=max_24h, proxima=proxima.isoformat(timespec="seconds"))
             return
         print(f"(dry-run) {linha}: uma rodada de verdade não enviaria nada agora")
-    ordem, ultimo = montar_fila(planos, com, canal=_canal)
+    ordem, ultimo = montar_fila(planos, com, canal=_canal, historico=historico)
     if not ordem:
         print("fila vazia: nada pendente")
         if not dry_run:
@@ -831,7 +840,7 @@ def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: da
         print(f"   teto: {len(recentes)}/{max_24h} nas últimas 24h, {vaga}; "
               f"pausa: {'até ' + _local(pausa) if pausa else 'não'}")
         if do_canal:
-            ordem, ultimo = montar_fila(do_canal, canal=nome)
+            ordem, ultimo = montar_fila(do_canal, canal=nome, historico=planos)
             por_campanha: dict[str, int] = {}
             for plano, _, _, _ in ordem:
                 chave = Path(plano["saida_dir"]).parent.name
