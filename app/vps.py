@@ -1,0 +1,171 @@
+"""Fala com a fila que roda no servidor (cortes.hugogsilva.dev) a partir do PC.
+
+O servidor posta; o PC renderiza, faz o login semanal e guarda uma cópia (backup) do estado.
+Configuração em .data/vps.json (fora do git): {"url": "https://cortes.hugogsilva.dev", "token": "..."}.
+
+    python -m app.vps estado                 # fila ligada?, próxima rodada, planos
+    python -m app.vps painel [--sem-api]     # o painel de sempre, calculado no servidor
+    python -m app.vps enviar                 # clipes novos + logins (depois de renderizar ou do login semanal)
+    python -m app.vps enviar --estado        # também publicados/eventos/pausas (só com a fila do servidor desligada)
+    python -m app.vps baixar                 # traz publicados/eventos/log do servidor para .data (backup)
+    python -m app.vps dry-run                # o que a próxima rodada faria
+    python -m app.vps ativar | desativar
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from app.musica import carregar_plano
+
+DADOS = Path(".data")
+CONFIG = DADOS / "vps.json"
+LOGINS = ["youtube_local.json", "google_client.json"]  # + contas/*.json
+
+
+def _config() -> dict:
+    if not CONFIG.is_file():
+        raise SystemExit(f"falta {CONFIG} com url e token do servidor")
+    return json.loads(CONFIG.read_text(encoding="utf-8"))
+
+
+def _pedir(metodo: str, rota: str, *, dados=None, tamanho: int | None = None, json_corpo: dict | None = None,
+           timeout: int = 600) -> bytes:
+    conf = _config()
+    headers = {"Authorization": f"Bearer {conf['token']}"}
+    if json_corpo is not None:
+        dados = json.dumps(json_corpo).encode()
+        headers["Content-Type"] = "application/json"
+    if tamanho is not None:
+        headers["Content-Length"] = str(tamanho)
+        headers["Content-Type"] = "application/octet-stream"
+    req = urllib.request.Request(conf["url"].rstrip("/") + rota, data=dados, method=metodo, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as erro:
+        raise SystemExit(f"servidor recusou {metodo} {rota.split('?')[0]} ({erro.code}): {erro.read().decode('utf-8', 'replace')[:300]}") from erro
+
+
+def _q(caminho: str) -> str:
+    return urllib.parse.quote(caminho, safe="")
+
+
+def remoto_de(plano: dict, nome: str) -> str:
+    """Caminho no servidor de um arquivo da saída do plano (campanhas/<campanha>/saida/<nome>)."""
+    return f"campanhas/{Path(plano['saida_dir']).parent.name}/saida/{nome}"
+
+
+def _planos() -> list[Path]:
+    return sorted(Path("campanhas").glob("*.json"))
+
+
+def _subir(local: Path, remoto: str) -> None:
+    with local.open("rb") as arquivo:
+        _pedir("PUT", f"/fila/arquivo?caminho={_q(remoto)}", dados=arquivo, tamanho=local.stat().st_size)
+
+
+def estado() -> dict:
+    return json.loads(_pedir("GET", "/fila/estado"))
+
+
+def enviar(com_estado: bool = False, clipes: bool = True) -> None:
+    if com_estado and estado()["ativa"]:
+        raise SystemExit("a fila do servidor está LIGADA: mandar publicados/eventos agora apagaria o que ela registrou. "
+                         "Desative antes (python -m app.vps desativar) ou mande sem --estado.")
+    la = json.loads(_pedir("GET", "/fila/lista"))
+    subidos = 0
+    if clipes:
+        for caminho in _planos():
+            plano, lista_clipes = carregar_plano(caminho)
+            saida = Path(plano["saida_dir"])
+            for clipe in lista_clipes:
+                local = saida / f"{clipe.id}.mp4"
+                remoto = remoto_de(plano, local.name)
+                if local.is_file() and la.get(remoto) != local.stat().st_size:
+                    print(f"> {remoto} ({local.stat().st_size // 1_000_000} MB)", flush=True)
+                    _subir(local, remoto)
+                    subidos += 1
+    logins = [DADOS / n for n in LOGINS] + sorted((DADOS / "contas").glob("*.json"))
+    for local in logins:
+        if local.is_file():
+            _subir(local, local.relative_to(DADOS).as_posix())
+    print(f"ok: {subidos} clipe(s) enviados; {sum(p.is_file() for p in logins)} arquivo(s) de login atualizados")
+    if com_estado:
+        n = 0
+        for caminho in _planos():
+            plano, _ = carregar_plano(caminho)
+            local = Path(plano["saida_dir"]) / "publicados.json"
+            if local.is_file():
+                _subir(local, remoto_de(plano, "publicados.json"))
+                n += 1
+        extras = [DADOS / "eventos.jsonl", *sorted(DADOS.glob("fila_pausa*.json"))]
+        for local in extras:
+            if local.is_file():
+                _subir(local, local.name)
+                n += 1
+        print(f"ok: estado enviado ({n} arquivo(s))")
+
+
+def baixar() -> None:
+    """Cópia de segurança: o servidor é a fonte da verdade, o PC só espelha."""
+    la = json.loads(_pedir("GET", "/fila/lista"))
+    n = 0
+    for caminho in _planos():
+        plano, _ = carregar_plano(caminho)
+        remoto = remoto_de(plano, "publicados.json")
+        if remoto in la:
+            destino = Path(plano["saida_dir"]) / "publicados.json"
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_bytes(_pedir("GET", f"/fila/arquivo?caminho={_q(remoto)}"))
+            n += 1
+    for nome in ["eventos.jsonl", "fila.log", *[k for k in la if k.startswith("fila_pausa")]]:
+        if nome in la:
+            destino = DADOS / ("fila_vps.log" if nome == "fila.log" else nome)
+            destino.write_bytes(_pedir("GET", f"/fila/arquivo?caminho={_q(nome)}"))
+            n += 1
+    for pausa in DADOS.glob("fila_pausa*.json"):
+        if pausa.name not in la:
+            pausa.unlink()  # pausa que já venceu no servidor
+    print(f"ok: {n} arquivo(s) copiados do servidor para {DADOS}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("estado")
+    pn = sub.add_parser("painel")
+    pn.add_argument("--sem-api", action="store_true")
+    en = sub.add_parser("enviar")
+    en.add_argument("--estado", action="store_true", help="também publicados/eventos/pausas (fila do servidor desligada)")
+    en.add_argument("--sem-clipes", action="store_true")
+    sub.add_parser("baixar")
+    sub.add_parser("dry-run")
+    sub.add_parser("ativar")
+    sub.add_parser("desativar")
+    args = parser.parse_args(argv)
+
+    if args.cmd == "estado":
+        print(json.dumps(estado(), ensure_ascii=False, indent=2))
+    elif args.cmd == "painel":
+        print(_pedir("GET", f"/fila/painel?api={'false' if args.sem_api else 'true'}").decode("utf-8"))
+    elif args.cmd == "enviar":
+        enviar(com_estado=args.estado, clipes=not args.sem_clipes)
+    elif args.cmd == "baixar":
+        baixar()
+    elif args.cmd == "dry-run":
+        print(_pedir("POST", "/fila/rodada?dry_run=true", dados=b"").decode("utf-8"))
+    elif args.cmd in ("ativar", "desativar"):
+        print(json.loads(_pedir("POST", "/fila/ativa", json_corpo={"ativa": args.cmd == "ativar"})))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
