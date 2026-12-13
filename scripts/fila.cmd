@@ -7,4 +7,4 @@ rem Posts a cada 1,3h entre 10h e 23h (Nova York), intercalando campanhas.
 cd /d "%~dp0.."
 set PYTHONIOENCODING=utf-8
 echo ===== %date% %time% >> .data\fila.log
-"C:\Users\Hugo\AppData\Local\Programs\Python\Python312\python.exe" -m app.yt fila campanhas\allen.json campanhas\kameron.json campanhas\mumford.json campanhas\connor.json --max 4 --max-24h 4 --a-cada 1.3 >> .data\fila.log 2>&1
+"C:\Users\Hugo\AppData\Local\Programs\Python\Python312\python.exe" -m app.yt fila campanhas\allen.json campanhas\kameron.json campanhas\mumford.json campanhas\connor.json campanhas\colorblind.json --max 4 --max-24h 4 --a-cada 1.3 >> .data\fila.log 2>&1
