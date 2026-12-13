@@ -1,4 +1,6 @@
 @echo off
+rem APOSENTADO em 12/12/2026: a fila roda no servidor (app/fila_vps.py). Rodar isto junto com o servidor POSTA EM DOBRO.
+rem Use so em emergencia, com a fila do servidor desligada (python -m app.vps desativar) e depois de python -m app.vps baixar.
 rem Sobe ate 4 clipes por rodada e no maximo 4 nas ultimas 24h POR CANAL (o "canal" de cada campanha), intercalando as campanhas do canal.
 rem Cada canal tem login, teto e pausa proprios; eventos em .data\eventos.jsonl (ver `python -m app.yt painel campanhas\*.json`).
 rem Rodado pelo Agendador de Tarefas do Windows (tarefa "cortes-fila", varias vezes ao dia;
