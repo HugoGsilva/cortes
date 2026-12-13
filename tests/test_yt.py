@@ -458,3 +458,14 @@ def test_fila_nao_envia_se_o_login_for_de_outro_canal(tmp_path, uploads, capsys)
     assert yt.conferir_login("vocal") is None
     yt.painel([a, b], com_api=False)
     assert "CANAL ERRADO" in capsys.readouterr().out
+
+
+def test_prontos_para_enviar_so_publicos_acima_de_1k():
+    def item(views, privacidade="public"):
+        return {"statistics": {"viewCount": str(views)}, "status": {"privacyStatus": privacidade}}
+    stats = {"a1": item(999), "b2": item(1000), "c3": item(5400), "d4": item(8000, "private"), "e5": {}}
+    ids = {"a1": "allen/01", "b2": "connor/02", "c3": "kameron/03", "d4": "allen/04"}
+    assert yt.prontos_para_enviar(stats, ids) == [
+        (5400, "kameron/03", "https://www.youtube.com/shorts/c3"),
+        (1000, "connor/02", "https://www.youtube.com/shorts/b2"),
+    ]

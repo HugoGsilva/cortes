@@ -840,6 +840,19 @@ def status(plano_path: Path) -> None:
 
 # ---------- painel ----------
 
+MIN_ENVIO = 1000  # o Content Rewards só aceita o link depois que o vídeo passa disso
+
+
+def prontos_para_enviar(stats: dict[str, dict], ids: dict[str, str], minimo: int = MIN_ENVIO) -> list[tuple[int, str, str]]:
+    """Vídeos públicos com views suficientes para mandar à campanha: (views, clipe, url), do maior para o menor."""
+    prontos = []
+    for vid, item in stats.items():
+        views = int((item.get("statistics") or {}).get("viewCount") or 0)
+        if views >= minimo and (item.get("status") or {}).get("privacyStatus") == "public":
+            prontos.append((views, ids.get(vid, vid), f"https://www.youtube.com/shorts/{vid}"))
+    return sorted(prontos, reverse=True)
+
+
 def _login_info(nome: str, agora: datetime) -> str:
     arquivo = _arquivo_conta(nome)
     if not arquivo.is_file():
@@ -911,6 +924,11 @@ def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: da
         melhores = ", ".join(f"{n} {v}" for v, n in publicos[:3])
         print(f"   vídeos: {len(publicos)} públicos, {agendados} agendados; views {total}; "
               f"média {total / len(publicos) if publicos else 0:.1f}; melhores: {melhores or '-'}")
+        prontos = prontos_para_enviar(stats, ids)
+        if prontos:
+            print(f"   >> PRONTOS PARA ENVIAR NA CAMPANHA (>= {MIN_ENVIO} views): {len(prontos)}")
+            for views, clipe, url in prontos:
+                print(f"      {clipe} {views}  {url}")
         try:
             inicio = (agora - timedelta(days=28)).date().isoformat()
             origem = _relatorio(startDate=inicio, endDate=agora.date().isoformat(), metrics="views",
