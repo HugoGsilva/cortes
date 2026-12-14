@@ -155,6 +155,41 @@ def test_fila_intercala_campanhas_e_pula_publicados(tmp_path):
     assert [clipe.id for _, clipe, _, _ in ordem] == ["a3"]
 
 
+def test_campanha_indisponivel_sai_da_fila_e_volta_quando_liberar(tmp_path, monkeypatch):
+    from app import cr
+    a = _plano(tmp_path, "a", ["a1", "a2"])
+    b = _plano(tmp_path, "b", ["b1"])
+    plano = json.loads(b.read_text(encoding="utf-8"))
+    b.write_text(json.dumps({**plano, "url": "https://contentrewards.com/c/campaigns/4d2c7463-840f-4630-9dd7-5b1f9ad96723"}),
+                 encoding="utf-8")
+    monkeypatch.setattr(yt, "_situacao", {})
+    monkeypatch.setattr(yt, "FORA_DA_FILA", {})
+    monkeypatch.setattr(cr, "motivo_fora_da_fila", lambda campanha: "campanha paused")
+    ordem, _ = yt.montar_fila([a, b])
+    assert [clipe.id for _, clipe, _, _ in ordem] == ["a1", "a2"]
+    assert yt.FORA_DA_FILA == {"b": "campanha paused (1 parados)"}
+
+    monkeypatch.setattr(yt, "_situacao", {})  # nova rodada, campanha reaberta
+    monkeypatch.setattr(cr, "motivo_fora_da_fila", lambda campanha: None)
+    ordem, _ = yt.montar_fila([a, b])
+    assert [clipe.id for _, clipe, _, _ in ordem] == ["a1", "b1", "a2"]
+
+
+def test_site_fora_do_ar_nao_trava_a_fila(tmp_path, monkeypatch):
+    from app import cr
+    b = _plano(tmp_path, "b", ["b1"])
+    plano = json.loads(b.read_text(encoding="utf-8"))
+    b.write_text(json.dumps({**plano, "url": "https://contentrewards.com/c/campaigns/4d2c7463-840f-4630-9dd7-5b1f9ad96723"}),
+                 encoding="utf-8")
+    monkeypatch.setattr(yt, "_situacao", {})
+
+    def fora(campanha):
+        raise RuntimeError("HTTP 503")
+    monkeypatch.setattr(cr, "motivo_fora_da_fila", fora)
+    ordem, _ = yt.montar_fila([b])
+    assert [clipe.id for _, clipe, _, _ in ordem] == ["b1"]
+
+
 def test_ultimo_horario_ignora_estacionados(tmp_path):
     longe = (datetime.now(timezone.utc) + timedelta(days=3)).replace(microsecond=0)
     a = _plano(tmp_path, "a", ["a1", "a2"], publicados={

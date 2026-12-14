@@ -77,6 +77,22 @@ def campanha_aberta(campanha: str) -> bool:
     return dados.get("status") == "active" and not dados.get("submissionsClosedAt")
 
 
+def motivo_fora_da_fila(campanha: str) -> str | None:
+    """Por que não vale postar para a campanha agora (None = pode postar). A fila posta antes de
+    mandar o link, então campanha pausada/fechada ou com pré-aprovação do rascunho não aproveita o post."""
+    resp = _http(f"{ORIGEM}/api/campaign/campaigns/{campanha}")
+    dados = (resp.json() or {}).get("data")
+    if not dados:
+        raise RuntimeError(f"campanha {campanha}: HTTP {resp.status}, sem dados")
+    if dados.get("status") != "active":
+        return f"campanha {dados.get('status') or 'inativa'}"
+    if dados.get("submissionsClosedAt"):
+        return "envios fechados"
+    if ((dados.get("configuration") or {}).get("requirement") or {}).get("preApproval"):
+        return "exige pré-aprovação do rascunho"
+    return None
+
+
 _acoes: dict[str, str] = {}
 
 

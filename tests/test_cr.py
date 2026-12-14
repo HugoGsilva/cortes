@@ -72,6 +72,17 @@ def test_resultados_do_envio(monkeypatch, status, corpo, estado):
     assert cr.enviar(sessao, CAMP, "u")["estado"] == estado
 
 
+@pytest.mark.parametrize("dados,motivo", [
+    ({"status": "active", "configuration": {"requirement": {"preApproval": False}}}, None),
+    ({"status": "paused"}, "campanha paused"),
+    ({"status": "active", "submissionsClosedAt": "2026-12-14T00:00:00Z"}, "envios fechados"),
+    ({"status": "active", "configuration": {"requirement": {"preApproval": True}}}, "exige pré-aprovação do rascunho"),
+])
+def test_motivo_fora_da_fila(monkeypatch, dados, motivo):
+    monkeypatch.setattr(cr, "_http", lambda *a, **k: _resposta(200, {"data": dados}))
+    assert cr.motivo_fora_da_fila(CAMP) == motivo
+
+
 # ---------- passada do servidor ----------
 
 class CrFalso:
