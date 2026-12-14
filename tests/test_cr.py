@@ -60,6 +60,9 @@ def test_401_renova_a_sessao_guarda_o_pote_e_repete(monkeypatch, tmp_path):
     (400, {"success": False, "error": {"code": "X", "message": "This post has already been submitted"}}, "duplicado"),
     (401, {"success": False, "error": {"code": "UNAUTHORIZED", "message": "login"}}, "sessao"),
     (400, {"success": False, "error": {"code": "POST_TOO_OLD", "message": "30 min"}}, "recusado"),
+    (422, {"success": False, "error": {"code": "VALIDATION_ERROR",
+                                       "message": "The post's author is not one of your linked social media accounts"}},
+     "nao_vinculado"),
     (403, None, "bloqueado"),
 ])
 def test_resultados_do_envio(monkeypatch, status, corpo, estado):
@@ -168,3 +171,15 @@ def test_cookie_entra_mas_nao_sai(tmp_path):
     with pytest.raises(ValueError):
         fila_vps.caminho_seguro(tmp_path, "cr_sessao.json", escrita=False)
     assert fila_vps.caminho_seguro(tmp_path, "cr_envios.json", escrita=False)
+
+
+def test_canal_nao_vinculado_tenta_de_novo_na_proxima_passada(servidor):
+    data, saida = servidor
+    (data / "fila" / "cr_cookie.txt").write_text("c=1", encoding="utf-8")
+    _publicados(saida, a=-5)
+    falso = CrFalso(respostas=[{"estado": "nao_vinculado", "erro": "not one of your linked"}])
+    fila_vps.passada_envios(data, AGORA, publico=lambda v: True, cr=falso)
+    fila_vps.passada_envios(data, AGORA + timedelta(minutes=2), publico=lambda v: True, cr=falso)
+    assert len(falso.enviados) == 2
+    envios = json.loads((data / "fila" / "cr_envios.json").read_text(encoding="utf-8"))
+    assert envios["v-a"]["estado"] == "enviado"

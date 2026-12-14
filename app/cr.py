@@ -185,6 +185,9 @@ def enviar(sessao: Sessao, campanha: str, url: str) -> dict:
         return {"estado": "duplicado"}
     if resp.status == 401 or "AUTHORIZ" in codigo:
         return {"estado": "sessao", "erro": f"{codigo}: {mensagem}"[:300]}
+    if re.search(r"not one of your linked", mensagem, re.I):
+        # canal ainda não vinculado na Content Rewards: o dono pode vincular dentro do prazo, então tenta de novo
+        return {"estado": "nao_vinculado", "erro": f"{codigo}: {mensagem}"[:300]}
     return {"estado": "recusado", "erro": f"HTTP {resp.status} {codigo}: {mensagem}"[:300]}
 
 
@@ -207,6 +210,10 @@ def main(argv: list[str] | None = None) -> int:
         if not cookie.is_file():
             raise SystemExit("falta .data/cr_cookie.txt (cookie do contentrewards.com copiado do navegador)")
         print(checar(Sessao(cookie.read_text(encoding="utf-8"), Path(".data/cr_sessao.json")), exemplo))
+    elif cmd == "enviar":  # envio manual de um link (teste/emergência), com a sessão do PC
+        cookie = Path(".data/cr_cookie.txt")
+        sessao = Sessao(cookie.read_text(encoding="utf-8"), Path(".data/cr_sessao.json"))
+        print(enviar(sessao, campanha_de(resto[0]) or resto[0], resto[1]))
     else:
         print(__doc__)
         return 2
