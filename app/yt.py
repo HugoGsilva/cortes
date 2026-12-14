@@ -592,6 +592,25 @@ def _do_canal(info: dict, canal: str | None) -> bool:
     return canal is None or canal_do_registro(info) == canal
 
 
+_situacao: dict[str, str | None] = {}  # campanha_id -> motivo (cache da execução)
+FORA_DA_FILA: dict[str, str] = {}  # campanha (pasta) -> motivo, preenchido por montar_fila
+
+
+def fora_da_fila(plano: dict) -> str | None:
+    """Motivo para não postar os clipes do plano agora (campanha pausada, fechada ou com
+    pré-aprovação). Sem url de campanha ou com o site fora do ar, posta como antes."""
+    from app import cr
+    campanha = cr.campanha_de(plano.get("url"))
+    if not campanha:
+        return None
+    if campanha not in _situacao:
+        try:
+            _situacao[campanha] = cr.motivo_fora_da_fila(campanha)
+        except Exception:  # site fora do ar: não trava a fila
+            return None
+    return _situacao[campanha]
+
+
 def montar_fila(
     planos: list[Path], com: str | None = None, canal: str | None = None, historico: list[Path] | None = None,
 ) -> tuple[list, datetime]:
@@ -615,6 +634,10 @@ def montar_fila(
             if c.id not in feitos and (Path(plano["saida_dir"]) / f"{c.id}.mp4").is_file() and (not com or com in c.id)
         ]
         if pendentes:
+            motivo = fora_da_fila(plano)
+            if motivo:  # os clipes ficam guardados e voltam sozinhos quando a campanha liberar
+                FORA_DA_FILA[Path(plano["saida_dir"]).parent.name] = f"{motivo} ({len(pendentes)} parados)"
+                continue
             carregados.append((plano, pendentes, feitos, caminho))
     # Intercala: um de cada campanha por vez, na ordem dos planos.
     ordem = []
@@ -782,7 +805,10 @@ def _fila_canal(
             _evento("teto", enviados_24h=len(recentes), max_24h=max_24h, proxima=proxima.isoformat(timespec="seconds"))
             return
         print(f"(dry-run) {linha}: uma rodada de verdade não enviaria nada agora")
+    FORA_DA_FILA.clear()
     ordem, ultimo = montar_fila(planos, com, canal=_canal, historico=historico)
+    for nome, motivo in FORA_DA_FILA.items():
+        print(f"= {nome} fora da fila: {motivo}")
     if not ordem:
         print("fila vazia: nada pendente")
         if not dry_run:
@@ -987,6 +1013,7 @@ def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: da
         print(f"   teto: {len(recentes)}/{max_24h} nas últimas 24h, {vaga}; "
               f"pausa: {'até ' + _local(pausa) if pausa else 'não'}")
         if do_canal:
+            FORA_DA_FILA.clear()
             ordem, ultimo = montar_fila(do_canal, canal=nome, historico=planos)
             por_campanha: dict[str, int] = {}
             for plano, _, _, _ in ordem:
@@ -994,6 +1021,8 @@ def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: da
                 por_campanha[chave] = por_campanha.get(chave, 0) + 1
             detalhe = ", ".join(f"{k} {v}" for k, v in por_campanha.items())
             print(f"   fila: {len(ordem)} renderizados pendentes ({detalhe or '-'}); último agendado {_local(ultimo)}")
+            for chave, motivo in FORA_DA_FILA.items():
+                print(f"   fora da fila: {chave}: {motivo}")
         ultimos = eventos(nome, ultimos=200)
         rodadas = [e for e in ultimos if e["tipo"] in ("rodada", "teto", "pausado", "vazia", "erro")]
         if rodadas:
