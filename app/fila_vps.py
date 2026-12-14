@@ -36,9 +36,10 @@ _ENVIAVEL = re.compile(
     r"^(campanhas/[a-z0-9_-]+/saida/[A-Za-z0-9._-]+\.mp4"
     r"|campanhas/[a-z0-9_-]+/saida/publicados\.json"
     r"|contas/[a-z0-9_-]+\.json|youtube_local\.json|google_client\.json"
-    r"|eventos\.jsonl|fila_pausa(_[a-z0-9_-]+)?\.json)$"
+    r"|eventos\.jsonl|fila_pausa(_[a-z0-9_-]+)?\.json|cr_cookie\.txt)$"
 )
-_LEGIVEL = re.compile(r"^(campanhas/[a-z0-9_-]+/saida/publicados\.json|eventos\.jsonl|fila\.log|fila_pausa(_[a-z0-9_-]+)?\.json)$")
+_LEGIVEL = re.compile(r"^(campanhas/[a-z0-9_-]+/saida/publicados\.json|eventos\.jsonl|fila\.log|fila_pausa(_[a-z0-9_-]+)?\.json"
+                      r"|cr_envios\.json|cr_estado\.json)$")
 
 
 def pasta(data_dir: Path) -> Path:
@@ -155,3 +156,143 @@ def run_forever(data_dir: Path) -> None:
                 with (pasta(data_dir) / "fila.log").open("a", encoding="utf-8") as log:
                     log.write(f"===== {datetime.now(FUSO):%d/%m/%Y %H:%M:%S} erro no servidor: {erro!r}\n")
         time.sleep(1)
+
+
+# ---------- envio automático do link para a campanha (Content Rewards) ----------
+
+ENVIO_A_CADA = int(os.environ.get("CR_A_CADA", "90"))  # segundos entre passadas
+PRAZO_CR = timedelta(minutes=28)  # o site aceita até 30 min depois de o vídeo ficar público; 2 de folga
+CHECAR_SESSAO = timedelta(hours=3)
+
+
+def _ler_json(arquivo: Path, padrao):
+    try:
+        return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.is_file() else padrao
+    except ValueError:
+        return padrao  # o app.yt pode estar no meio de uma gravação; tenta na próxima passada
+
+
+def _gravar_json(arquivo: Path, dados) -> None:
+    tmp = arquivo.with_name(arquivo.name + ".tmp")
+    tmp.write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(arquivo)
+
+
+def _evento_cr(data_dir: Path, **dados) -> None:
+    from datetime import timezone
+    linha = {"em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tipo": "cr", **dados}
+    with (pasta(data_dir) / "eventos.jsonl").open("a", encoding="utf-8") as arquivo:
+        arquivo.write(json.dumps(linha, ensure_ascii=False) + "\n")
+
+
+def video_publico(video_id: str) -> bool:
+    """oEmbed só responde para vídeo público (ou não listado, que não usamos): sem login nem cota."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    alvo = urllib.parse.quote(f"https://www.youtube.com/shorts/{video_id}", safe="")
+    try:
+        with urllib.request.urlopen(f"https://www.youtube.com/oembed?format=json&url={alvo}", timeout=20) as resp:
+            return resp.status == 200
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
+def a_enviar(data_dir: Path, agora: datetime, envios: dict) -> list[dict]:
+    """Vídeos que foram ao ar nos últimos 28 min e ainda não foram para a campanha."""
+    itens = []
+    for relativo in planos():
+        plano = _ler_json(APP_DIR / relativo, {})
+        from app.cr import campanha_de
+        campanha = campanha_de(plano.get("url"))
+        if not campanha:
+            continue
+        nome = Path(plano.get("saida_dir", "")).parent.name
+        feitos = _ler_json(pasta(data_dir) / "campanhas" / nome / "saida" / "publicados.json", {})
+        for clipe, info in feitos.items():
+            if "estacionado" in info or not info.get("video_id"):
+                continue
+            try:
+                publica = datetime.fromisoformat(str(info["publica_em"]).replace("Z", "+00:00"))
+            except (KeyError, ValueError):
+                continue
+            feito = envios.get(info["video_id"], {})
+            if feito.get("estado") in ("enviado", "duplicado", "recusado", "fechada"):
+                continue
+            if agora - PRAZO_CR <= publica <= agora:
+                itens.append({"video_id": info["video_id"], "url": info["url"], "clipe": clipe, "campanha": nome,
+                              "campanha_id": campanha, "canal": info.get("canal") or plano.get("canal") or "gta",
+                              "publica_em": info["publica_em"]})
+    return itens
+
+
+def passada_envios(data_dir: Path, agora: datetime | None = None, *, publico=video_publico, cr=None) -> list[str]:
+    """Uma passada: manda para a campanha o que acabou de ir ao ar. Devolve as linhas para o log."""
+    if cr is None:
+        from app import cr
+    agora = agora or datetime.now(FUSO)
+    raiz = pasta(data_dir)
+    cookie = raiz / "cr_cookie.txt"
+    if os.environ.get("CR_ENVIO", "on") == "off" or not cookie.is_file():
+        return []
+    envios = _ler_json(raiz / "cr_envios.json", {})
+    estado = _ler_json(raiz / "cr_estado.json", {})
+    sessao = cr.Sessao(cookie.read_text(encoding="utf-8"), raiz / "cr_sessao.json")
+    linhas = []
+    pendentes = a_enviar(data_dir, agora, envios)
+    if estado.get("sessao", "ok") != "ok" and estado.get("cookie") == cookie.stat().st_mtime and pendentes:
+        # sessão já recusada e o dono ainda não mandou cookie novo: não insiste, só avisa
+        return [f"! {len(pendentes)} vídeo(s) no ar sem envio automático: sessão do Content Rewards vencida"]
+    for item in pendentes:
+        if not publico(item["video_id"]):
+            continue  # o YouTube ainda não virou o agendado para público; tenta na próxima passada
+        try:
+            aberta = cr.campanha_aberta(item["campanha_id"])
+            resultado = cr.enviar(sessao, item["campanha_id"], item["url"]) if aberta else {"estado": "fechada"}
+        except Exception as erro:  # rede, site fora do ar: tenta de novo na próxima passada
+            resultado = {"estado": "erro", "erro": repr(erro)[:300]}
+        envios[item["video_id"]] = {**item, **resultado, "em": agora.isoformat(timespec="seconds")}
+        _evento_cr(data_dir, canal=item["canal"], campanha=item["campanha"], clipe=item["clipe"],
+                   estado=resultado["estado"], **({"erro": resultado["erro"]} if "erro" in resultado else {}))
+        linhas.append(f"{'>' if resultado['estado'] in ('enviado', 'duplicado') else '!'} campanha {item['campanha']}: "
+                      f"{item['clipe']} {resultado['estado']}{' ' + resultado['erro'] if 'erro' in resultado else ''}")
+        if resultado["estado"] == "sessao":
+            estado = {"sessao": "vencida", "em": agora.isoformat(timespec="seconds"), "cookie": cookie.stat().st_mtime}
+            break
+        if resultado["estado"] in ("enviado", "duplicado"):
+            estado = {"sessao": "ok", "em": agora.isoformat(timespec="seconds"), "cookie": cookie.stat().st_mtime,
+                      "ultimo_envio": agora.isoformat(timespec="seconds")}
+    if not pendentes:
+        visto = estado.get("em")
+        if not visto or agora - datetime.fromisoformat(visto) > CHECAR_SESSAO or estado.get("cookie") != cookie.stat().st_mtime:
+            exemplo = next(iter(_campanhas_ids()), None)
+            if exemplo:
+                try:
+                    resposta = cr.checar(sessao, exemplo)
+                except Exception as erro:
+                    resposta = f"erro {erro!r}"[:200]
+                estado = {**estado, "sessao": "ok" if resposta == "ok" else "vencida", "detalhe": resposta,
+                          "em": agora.isoformat(timespec="seconds"), "cookie": cookie.stat().st_mtime}
+                if resposta != "ok":
+                    linhas.append(f"! sessão do Content Rewards: {resposta}")
+    _gravar_json(raiz / "cr_envios.json", envios)
+    _gravar_json(raiz / "cr_estado.json", estado)
+    return linhas
+
+
+def _campanhas_ids() -> list[str]:
+    from app.cr import campanha_de
+    ids = [campanha_de(_ler_json(APP_DIR / r, {}).get("url")) for r in planos()]
+    return [i for i in ids if i]
+
+
+def run_envios(data_dir: Path) -> None:
+    while True:
+        try:
+            linhas = passada_envios(data_dir)
+        except Exception as erro:  # nunca derruba a thread
+            linhas = [f"! erro no envio automático: {erro!r}"]
+        if linhas:
+            with (pasta(data_dir) / "fila.log").open("a", encoding="utf-8") as log:
+                log.write(f"===== {datetime.now(FUSO):%d/%m/%Y %H:%M:%S} (envio à campanha)\n" + "\n".join(linhas) + "\n")
+        time.sleep(ENVIO_A_CADA)

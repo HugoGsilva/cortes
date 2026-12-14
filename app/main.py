@@ -39,6 +39,7 @@ async def _lifespan(_app: FastAPI):
     threading.Thread(target=run_forever, args=(store, data_dir), daemon=True).start()
     threading.Thread(target=scheduler.run_forever, args=(store, data_dir), daemon=True).start()
     threading.Thread(target=fila_vps.run_forever, args=(data_dir,), daemon=True).start()
+    threading.Thread(target=fila_vps.run_envios, args=(data_dir,), daemon=True).start()
     yield
 
 
@@ -417,6 +418,8 @@ def fila_estado(_auth_ok: None = Depends(_auth)) -> dict:
         "proxima_rodada": fila_vps.proxima_rodada(datetime.now(fila_vps.FUSO)).isoformat(),
         "planos": fila_vps.planos(),
         "args": fila_vps.ARGS,
+        "envio_campanha": {k: v for k, v in fila_vps._ler_json(fila_vps.pasta(data_dir) / "cr_estado.json", {}).items()
+                           if k != "cookie"} or "sem cookie",
     }
 
 

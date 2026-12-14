@@ -673,10 +673,20 @@ def proximo_horario(depois: datetime, horarios: list[tuple[int, int]]) -> dateti
     raise ValueError("lista de horários vazia")
 
 
+def _ler_dados(nome: str) -> dict:
+    """Arquivos que o envio automático do servidor grava em .data (cr_envios.json, cr_estado.json)."""
+    arquivo = EVENTOS.parent / nome
+    try:
+        return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.is_file() else {}
+    except ValueError:
+        return {}
+
+
 def agenda_envio(planos: list[Path], agora: datetime | None = None, horas: int = 30) -> list[dict]:
     """Vídeos que ainda dá para mandar à campanha: no ar há menos de 30 min ou agendados para as
     próximas `horas`. Ordenados pela hora em que vão ao ar."""
     agora = agora or datetime.now(timezone.utc)
+    envios_auto = _ler_dados("cr_envios.json")
     itens = []
     for p in planos:
         plano, _ = carregar_plano(p)
@@ -689,9 +699,10 @@ def agenda_envio(planos: list[Path], agora: datetime | None = None, horas: int =
             except (KeyError, ValueError, TypeError, AttributeError):
                 continue
             if agora - PRAZO_ENVIO < publica <= agora + timedelta(hours=horas):
+                auto = envios_auto.get(info.get("video_id"), {}).get("estado")
                 itens.append({"publica": publica, "canal": canal_do_registro(info), "campanha": Path(p).stem,
                               "clipe": clipe_id, "url": info["url"], "campanha_url": plano.get("url", ""),
-                              "agora": publica <= agora})
+                              "agora": publica <= agora, "auto": auto})
     return sorted(itens, key=lambda i: (i["publica"], i["canal"]))
 
 
@@ -943,12 +954,27 @@ def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: da
     nomes = list(dict.fromkeys([*grupos, *videos, *canais_com_login()]))
     print(f"painel {_local(agora)}  (teto considerado: {max_24h}/24h por canal)")
     agenda = agenda_envio(planos, agora)
-    print(f"\n>> MANDAR NA CONTENT REWARDS (até {int(PRAZO_ENVIO.total_seconds() // 60)} min depois de ir ao ar): "
+    cr = _ler_dados("cr_estado.json")
+    if not cr:
+        auto = "DESLIGADO (falta o cookie: .data/cr_cookie.txt + `python -m app.vps enviar --sem-clipes`)"
+    elif cr.get("sessao") == "ok":
+        auto = f"ligado, sessão ok (conferida {_local(_quando_iso(cr['em']))})"
+    else:
+        auto = (f"PARADO << sessão vencida ({cr.get('detalhe', '')}): cole cookie novo em .data/cr_cookie.txt "
+                f"e mande com `python -m app.vps enviar --sem-clipes`")
+    print(f"\nenvio automático à campanha: {auto}")
+    print(f">> MANDAR NA CONTENT REWARDS (até {int(PRAZO_ENVIO.total_seconds() // 60)} min depois de ir ao ar): "
           f"{len(agenda) or 'nada nas próximas horas'}")
     for item in agenda:
         prazo = (item["publica"] + PRAZO_ENVIO).astimezone(FUSO_DONO)
-        marca = f"AGORA, até {prazo:%H:%M}" if item["agora"] else _local(item["publica"])
-        print(f"   {marca:18} {item['canal']:8} {item['campanha']:11} {item['clipe']:30} {item['url']}")
+        if item["auto"] in ("enviado", "duplicado"):
+            marca = "ok (automático)"
+        elif item["agora"]:
+            marca = f"AGORA, até {prazo:%H:%M}"
+        else:
+            marca = _local(item["publica"])
+        extra = f"  [{item['auto']}]" if item["auto"] and item["auto"] not in ("enviado", "duplicado") else ""
+        print(f"   {marca:18} {item['canal']:8} {item['campanha']:11} {item['clipe']:30} {item['url']}{extra}")
     for nome in nomes:
         usar_canal(nome)
         do_canal = grupos.get(nome, [])
