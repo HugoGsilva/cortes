@@ -90,6 +90,67 @@
       "layout": "meme",
       "texto": "mumford and sons at the cmas was not on my list but here we are",
       "titulo": "Mumford & Sons live at the 2026 CMAs"
+    },
+    {
+      "id": "11-plateia-close",
+      "fonte": "insta03.mp4",
+      "inicio": 0.0,
+      "fim": 15.5,
+      "layout": "cheio",
+      "recorte": "720:1040:0:0",
+      "foco_x": 0.4,
+      "texto": "they did not have to go this hard\non their cmas debut",
+      "titulo": "Mumford & Sons & Chris Stapleton from the crowd at the CMAs"
+    },
+    {
+      "id": "12-plateia-frente",
+      "fonte": "insta07.mp4",
+      "inicio": 0.5,
+      "fim": 25.5,
+      "layout": "cheio",
+      "recorte": "720:1030:0:0",
+      "texto": "pov: you're in the crowd at the cmas\nfor mumford and chris stapleton",
+      "titulo": "Mumford & Sons x Chris Stapleton \"Here\" - crowd view"
+    },
+    {
+      "id": "13-plateia-arena",
+      "fonte": "insta10.mp4",
+      "inicio": 0.0,
+      "fim": 19.5,
+      "layout": "cheio",
+      "recorte": "720:1030:0:0",
+      "texto": "mumford & sons at the cmas.\ni repeat. mumford & sons at the cmas",
+      "titulo": "Mumford & Sons at the CMAs with Chris Stapleton"
+    },
+    {
+      "id": "14-plateia-banjo",
+      "fonte": "insta08.mp4",
+      "inicio": 0.0,
+      "fim": 26.0,
+      "layout": "cheio",
+      "recorte": "720:960:0:320",
+      "texto": "banjos from london meet nashville\nand it just works",
+      "titulo": "Mumford & Sons and Chris Stapleton \"Here\" live in Nashville"
+    },
+    {
+      "id": "15-plateia-alto",
+      "fonte": "insta02.mp4",
+      "inicio": 0.0,
+      "fim": 26.0,
+      "layout": "cheio",
+      "recorte": "720:1080:0:200",
+      "texto": "the fellas from across the pond\nlanded with a splash!",
+      "titulo": "Mumford & Sons & Chris Stapleton - Here (CMA crowd view)"
+    },
+    {
+      "id": "16-plateia-coro",
+      "fonte": "insta05.mp4",
+      "inicio": 25.0,
+      "fim": 50.5,
+      "layout": "cheio",
+      "recorte": "720:1020:0:260",
+      "texto": "i'm officially naming the\nmumford & stapleton duo\nmapleton ☠️",
+      "titulo": "Marcus Mumford & Chris Stapleton live at the CMAs"
     }
   ]
 }
