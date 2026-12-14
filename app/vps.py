@@ -26,7 +26,7 @@ from app.musica import carregar_plano
 
 DADOS = Path(".data")
 CONFIG = DADOS / "vps.json"
-LOGINS = ["youtube_local.json", "google_client.json"]  # + contas/*.json
+LOGINS = ["youtube_local.json", "google_client.json", "cr_cookie.txt"]  # + contas/*.json; cr_cookie = sessão do Content Rewards
 
 
 def _config() -> dict:
@@ -143,7 +143,7 @@ def baixar() -> None:
             destino.parent.mkdir(parents=True, exist_ok=True)
             destino.write_bytes(_pedir("GET", f"/fila/arquivo?caminho={_q(remoto)}"))
             n += 1
-    for nome in ["eventos.jsonl", "fila.log", *[k for k in la if k.startswith("fila_pausa")]]:
+    for nome in ["eventos.jsonl", "fila.log", "cr_envios.json", "cr_estado.json", *[k for k in la if k.startswith("fila_pausa")]]:
         if nome in la:
             destino = DADOS / ("fila_vps.log" if nome == "fila.log" else nome)
             destino.write_bytes(_pedir("GET", f"/fila/arquivo?caminho={_q(nome)}"))
