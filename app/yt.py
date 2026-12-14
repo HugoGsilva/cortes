@@ -644,6 +644,57 @@ def enviados_24h(planos: list[Path], agora: datetime | None = None, canal: str |
     return sorted(recentes)
 
 
+PRAZO_ENVIO = timedelta(minutes=30)  # o Content Rewards só aceita o link até 30 min depois de o vídeo ir ao ar
+
+
+def ler_horarios(texto: str | None) -> list[tuple[int, int]] | None:
+    """"13:00,16:30" ou "13,16" -> [(13, 0), (16, 30)]; vazio/None/"off" -> None."""
+    if not texto or texto == "off":
+        return None
+    horarios = []
+    for parte in texto.split(","):
+        h, _, m = parte.strip().partition(":")
+        hora, minuto = int(h), int(m or 0)
+        if not (0 <= hora < 24 and 0 <= minuto < 60):
+            raise ValueError(f"horário inválido: {parte!r}")
+        horarios.append((hora, minuto))
+    return sorted(set(horarios)) or None
+
+
+def proximo_horario(depois: datetime, horarios: list[tuple[int, int]]) -> datetime:
+    """Primeiro horário fixo (no fuso do dono) estritamente depois de `depois`."""
+    local = depois.astimezone(FUSO_DONO)
+    for dia in range(3):
+        data = (local + timedelta(days=dia)).date()
+        for hora, minuto in horarios:
+            momento = datetime(data.year, data.month, data.day, hora, minuto, tzinfo=FUSO_DONO)
+            if momento > depois:
+                return momento
+    raise ValueError("lista de horários vazia")
+
+
+def agenda_envio(planos: list[Path], agora: datetime | None = None, horas: int = 30) -> list[dict]:
+    """Vídeos que ainda dá para mandar à campanha: no ar há menos de 30 min ou agendados para as
+    próximas `horas`. Ordenados pela hora em que vão ao ar."""
+    agora = agora or datetime.now(timezone.utc)
+    itens = []
+    for p in planos:
+        plano, _ = carregar_plano(p)
+        feitos, _ = _registro(p)
+        for clipe_id, info in feitos.items():
+            if "estacionado" in info:
+                continue
+            try:
+                publica = _quando_iso(info["publica_em"])
+            except (KeyError, ValueError, TypeError, AttributeError):
+                continue
+            if agora - PRAZO_ENVIO < publica <= agora + timedelta(hours=horas):
+                itens.append({"publica": publica, "canal": canal_do_registro(info), "campanha": Path(p).stem,
+                              "clipe": clipe_id, "url": info["url"], "campanha_url": plano.get("url", ""),
+                              "agora": publica <= agora})
+    return sorted(itens, key=lambda i: (i["publica"], i["canal"]))
+
+
 def _vaga_em(recentes: list[datetime], teto: int) -> datetime:
     """Quando sai da janela de 24h o envio que libera a próxima vaga."""
     return recentes[len(recentes) - teto] + JANELA_TETO
@@ -664,13 +715,15 @@ class CotaEsgotada(Exception):
 def fila(
     planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None,
     com: str | None = None, dry_run: bool = False, max_24h: int = 4,
+    horarios: list[tuple[int, int]] | None = None,
 ) -> None:
     """Sobe o que estiver pendente, canal por canal (o `canal` de cada plano), intercalando as
     campanhas do canal, até o YouTube recusar, bater `maximo` na rodada ou `max_24h` envios do
     canal nas últimas 24h. Cada post vai para o próximo horário livre depois do último já agendado
     naquele canal. Feito para rodar várias vezes ao dia: depois de um uploadLimitExceeded, o canal
     fica 24h sem tentar. Erro num canal não impede os outros; no fim, o primeiro erro é relançado.
-    `dry_run` só mostra o que enviaria."""
+    `dry_run` só mostra o que enviaria. Com `horarios` (horas fixas no fuso do dono), cada post vai
+    para o próximo desses horários em vez de `a_cada`/`janela`: é quando o dono manda os links."""
     grupos = planos_por_canal(planos)
     erros: list[BaseException] = []
     for nome, do_canal in grupos.items():
@@ -678,7 +731,8 @@ def fila(
         if len(grupos) > 1:
             print(f"== canal {nome}")
         try:
-            _fila_canal(do_canal, maximo, fuso, a_cada, janela, com, dry_run, max_24h, historico=planos)
+            _fila_canal(do_canal, maximo, fuso, a_cada, janela, com, dry_run, max_24h, historico=planos,
+                        horarios=horarios)
         except CotaEsgotada:
             break
         except SystemExit as erro:
@@ -690,6 +744,7 @@ def fila(
 def _fila_canal(
     planos: list[Path], maximo: int, fuso: str, a_cada: float, janela: tuple[int, int] | None,
     com: str | None, dry_run: bool, max_24h: int, historico: list[Path] | None = None,
+    horarios: list[tuple[int, int]] | None = None,
 ) -> None:
     # Teto e último horário contam os envios do canal em TODAS as campanhas (historico), não só
     # nas ligadas a ele agora: o kameron saiu do gta mas os envios dele lá continuam valendo.
@@ -722,7 +777,14 @@ def _fila_canal(
         if not dry_run:
             _evento("vazia")
         return
-    quando = max(ultimo + timedelta(hours=a_cada), datetime.now(timezone.utc) + timedelta(minutes=30))
+    if horarios:
+        janela = None
+        quando = proximo_horario(max(ultimo, datetime.now(timezone.utc) + timedelta(minutes=30)), horarios)
+    else:
+        quando = max(ultimo + timedelta(hours=a_cada), datetime.now(timezone.utc) + timedelta(minutes=30))
+
+    def seguinte(q: datetime) -> datetime:
+        return proximo_horario(q, horarios) if horarios else q + timedelta(hours=a_cada)
     if dry_run:
         if pausa:
             print(f"(dry-run) a fila está pausada até {_local(pausa)}: uma rodada de verdade não enviaria nada agora")
@@ -732,9 +794,10 @@ def _fila_canal(
         for plano, clipe, _, _ in ordem[:limite]:
             quando = _na_janela(quando, janela, fuso)
             video = Path(plano["saida_dir"]) / f"{clipe.id}.mp4"
-            print(f"  {Path(plano['saida_dir']).parent.name:10} {clipe.id:28} publica {quando.astimezone(ZoneInfo(fuso)):%d/%m %H:%M} "
-                  f"{fuso}  ({video.stat().st_size // 1_000_000} MB)")
-            quando += timedelta(hours=a_cada)
+            mostra = FUSO_DONO if horarios else ZoneInfo(fuso)
+            print(f"  {Path(plano['saida_dir']).parent.name:10} {clipe.id:28} publica {quando.astimezone(mostra):%d/%m %H:%M} "
+                  f"{mostra.key}  ({video.stat().st_size // 1_000_000} MB)")
+            quando = seguinte(quando)
         return
     enviados = 0
     for plano, clipe, feitos, caminho in ordem[:min(maximo, vagas)]:
@@ -763,7 +826,7 @@ def _fila_canal(
             print(f"! erro inesperado do YouTube em {clipe.id}: {erro}. {resto}. Parando.")
             raise
         enviados += 1
-        quando += timedelta(hours=a_cada)
+        quando = seguinte(quando)
     print(f"ok: {enviados} enviados, {len(ordem) - enviados} na fila")
     _evento("rodada", enviados=enviados, na_fila=len(ordem) - enviados, enviados_24h=len(recentes) + enviados, max_24h=max_24h)
 
@@ -879,6 +942,13 @@ def painel(planos: list[Path], max_24h: int = 4, com_api: bool = True, agora: da
     videos = _videos_por_canal(planos)
     nomes = list(dict.fromkeys([*grupos, *videos, *canais_com_login()]))
     print(f"painel {_local(agora)}  (teto considerado: {max_24h}/24h por canal)")
+    agenda = agenda_envio(planos, agora)
+    print(f"\n>> MANDAR NA CONTENT REWARDS (até {int(PRAZO_ENVIO.total_seconds() // 60)} min depois de ir ao ar): "
+          f"{len(agenda) or 'nada nas próximas horas'}")
+    for item in agenda:
+        prazo = (item["publica"] + PRAZO_ENVIO).astimezone(FUSO_DONO)
+        marca = f"AGORA, até {prazo:%H:%M}" if item["agora"] else _local(item["publica"])
+        print(f"   {marca:18} {item['canal']:8} {item['campanha']:11} {item['clipe']:30} {item['url']}")
     for nome in nomes:
         usar_canal(nome)
         do_canal = grupos.get(nome, [])
@@ -974,6 +1044,7 @@ def main(argv: list[str] | None = None) -> int:
     fl.add_argument("--fuso", default="America/New_York")
     fl.add_argument("--a-cada", type=float, default=2.5)
     fl.add_argument("--janela", default="10-23")
+    fl.add_argument("--horarios", help="horas fixas no fuso do dono (ex.: 13:00,16:00,19:00,22:00); substitui --a-cada/--janela")
     fl.add_argument("--com", help="só clipes cujo id contém isso (ex.: v2)")
     fl.add_argument("--max-24h", type=int, default=4, help="teto de envios nas últimas 24h POR CANAL, somando as campanhas dele")
     fl.add_argument("--dry-run", action="store_true", help="só mostra o que enviaria, sem chamar a API")
@@ -1000,7 +1071,8 @@ def main(argv: list[str] | None = None) -> int:
         publicar(args.plano, args.so, args.agora, args.inicio, args.fuso, args.a_cada, janela)
     elif args.cmd == "fila":
         janela = None if args.janela == "off" else tuple(int(h) for h in args.janela.split("-"))
-        fila(args.planos, args.max, args.fuso, args.a_cada, janela, args.com, args.dry_run, args.max_24h)
+        fila(args.planos, args.max, args.fuso, args.a_cada, janela, args.com, args.dry_run, args.max_24h,
+             horarios=ler_horarios(args.horarios))
     elif args.cmd == "analise":
         analise(args.planos)
     elif args.cmd == "status":

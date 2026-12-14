@@ -469,3 +469,54 @@ def test_prontos_para_enviar_so_publicos_acima_de_1k():
         (5400, "kameron/03", "https://www.youtube.com/shorts/c3"),
         (1000, "connor/02", "https://www.youtube.com/shorts/b2"),
     ]
+
+
+# ---------- horários fixos de envio ----------
+
+def test_ler_horarios():
+    assert yt.ler_horarios("19:00, 13,16:30") == [(13, 0), (16, 30), (19, 0)]
+    assert yt.ler_horarios(None) is None and yt.ler_horarios("off") is None
+    with pytest.raises(ValueError):
+        yt.ler_horarios("25:00")
+
+
+def test_proximo_horario_no_fuso_do_dono():
+    h = [(13, 0), (16, 0), (19, 0), (22, 0)]
+    f = yt.FUSO_DONO
+    assert yt.proximo_horario(datetime(2026, 12, 14, 6, 0, tzinfo=f), h) == datetime(2026, 12, 14, 13, 0, tzinfo=f)
+    assert yt.proximo_horario(datetime(2026, 12, 14, 13, 0, tzinfo=f), h) == datetime(2026, 12, 14, 16, 0, tzinfo=f)
+    assert yt.proximo_horario(datetime(2026, 12, 14, 22, 0, tzinfo=f), h) == datetime(2026, 12, 15, 13, 0, tzinfo=f)
+    # entrada em UTC: 01:00Z de 15/12 = 22:00 de 14/12 em Brasília
+    assert yt.proximo_horario(datetime(2026, 12, 15, 1, 0, tzinfo=timezone.utc), h) == datetime(2026, 12, 15, 13, 0, tzinfo=f)
+
+
+def test_fila_com_horarios_publica_nos_horarios_e_depois_do_ultimo(tmp_path, uploads):
+    feitos, _ = uploads
+    agora = datetime.now(timezone.utc)
+    ultimo = yt.proximo_horario(agora + timedelta(hours=1), [(16, 0)])  # um post já agendado num desses horários
+    a = _plano(tmp_path, "a", ["a1", "a2", "a3"], publicados={"a0": {
+        "video_id": "x", "url": "u", "publica_em": ultimo.astimezone(timezone.utc).isoformat()}})
+    horarios = [(13, 0), (16, 0), (19, 0), (22, 0)]
+    yt.fila([a], maximo=3, fuso="America/New_York", a_cada=1.3, janela=(10, 23), max_24h=10, horarios=horarios)
+    publica = [datetime.fromisoformat(f[2]["publishAt"].replace("Z", "+00:00")) for f in feitos]
+    assert publica[0] == yt.proximo_horario(ultimo, horarios)
+    assert publica[1] == yt.proximo_horario(publica[0], horarios)
+    assert publica[2] == yt.proximo_horario(publica[1], horarios)
+    for p in publica:
+        local = p.astimezone(yt.FUSO_DONO)
+        assert (local.hour, local.minute) in horarios
+
+
+def test_agenda_mostra_o_que_ainda_da_para_mandar(tmp_path, capsys):
+    agora = datetime(2026, 12, 14, 16, 10, tzinfo=timezone.utc)
+    def reg(minutos, **extra):
+        return {"video_id": "v", "url": f"u{minutos}", "publica_em": (agora + timedelta(minutes=minutos)).isoformat(),
+                "canal": "vocal", **extra}
+    a = _plano(tmp_path, "a", [], publicados={
+        "perdido": reg(-31), "agora": reg(-10), "depois": reg(170), "longe": reg(60 * 40), "parado": reg(5, estacionado="x"),
+    }, canal="vocal")
+    agenda = yt.agenda_envio([a], agora)
+    assert [(i["clipe"], i["agora"]) for i in agenda] == [("agora", True), ("depois", False)]
+    yt.painel([a], com_api=False, agora=agora)
+    saida = capsys.readouterr().out
+    assert "MANDAR NA CONTENT REWARDS" in saida and "AGORA, até 13:30" in saida and "u170" in saida
