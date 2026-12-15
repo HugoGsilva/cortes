@@ -27,7 +27,7 @@ APP_DIR = Path(__file__).resolve().parent.parent
 HORAS = [int(h) for h in os.environ.get("FILA_HORAS", "6,12,16,20").split(",") if h.strip()]
 FUSO = ZoneInfo(os.environ.get("FILA_FUSO", "America/Sao_Paulo"))
 # Publica só nos horários em que o dono manda os links (o Content Rewards aceita até 30 min depois).
-ARGS = shlex.split(os.environ.get("FILA_ARGS", "--max 4 --max-24h 4 --horarios 13:00,16:00,19:00,22:00"))
+ARGS = shlex.split(os.environ.get("FILA_ARGS", "--max 6 --max-24h 6 --horarios 01:00,10:00,13:00,16:00,19:00,22:00"))
 _rodando = threading.Lock()
 
 # O que o PC pode mandar (PUT) e o que pode ser lido de volta (GET). Logins e o cliente do
