@@ -1,0 +1,32 @@
+{
+  "canal": "vocal",
+  "campanha": "The Clip Ship: The Womack Sisters Clipping | Part 2",
+  "url": "https://contentrewards.com/c/campaigns/4546085f-8a37-40a3-8233-79d3f97be678",
+  "brief": "https://docs.google.com/document/d/1BePMrEC_Ut27EftNQKGq8rvGi9VfieyeRU7_4Wef-Yw",
+  "regras": "só a pasta aprovada; texto na tela obrigatório no ângulo 'descoberta'; >= 8 s; #womacksisters; likes e comentários ligados; 1x por plataforma; Tier 1 >= 45%; aprovação manual: gravar o analytics DO VÍDEO depois de 2.000 views",
+  "fonte_dir": ".data/campanhas/womack/fonte",
+  "saida_dir": ".data/campanhas/womack/saida",
+  "duracao_minima": 8,
+  "hashtags": "#womacksisters #soul #rnb",
+  "descricao_post": "The Womack Sisters — Kucha, Zeimani and BG Womack. Debut album out now on Daptone Records.",
+  "clipes": [
+    {
+      "id": "01-just-dont-want-you",
+      "fonte": "I Just Dont Want You - Lip Sync-.mp4",
+      "inicio": 5.5,
+      "fim": 46.7,
+      "layout": "cheio",
+      "texto": "POV: you found them before everyone else",
+      "titulo": "The Womack Sisters - I Just Don't Want You"
+    },
+    {
+      "id": "02-harmonias",
+      "fonte": "I Just Dont Want You - Lip Sync-.mp4",
+      "inicio": 15.5,
+      "fim": 34.0,
+      "layout": "cheio",
+      "texto": "the sister harmonies you can only get from blood",
+      "titulo": "The Womack Sisters - I Just Don't Want You (harmonies)"
+    }
+  ]
+}
