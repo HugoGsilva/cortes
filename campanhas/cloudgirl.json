@@ -1,0 +1,133 @@
+{
+  "canal": "toon",
+  "campanha": "Eclipse: Cloud Girl Movie Clipping",
+  "url": "https://contentrewards.com/c/campaigns/97fc912b-9c74-4b32-91cf-6e944f87f878",
+  "material": "https://drive.google.com/drive/folders/15tA4odYPyYRcuYEfr2832NJy_DYEKBwF",
+  "brief": "https://docs.google.com/document/d/1g4dVTK642yE5da_zkGSiMIaQ8ZfOWN7-lqOtDktAHOo",
+  "regras": "só material do Drive; #CloudGirl na legenda (@vivakidsfilms opcional); sem IA, sem música/efeito/voz por cima; manter logos, títulos, data e o card final do trailer nos cortes de trailer; >= 10 s, inglês; post no ar 30 dias com likes visíveis; >= 0,20% de engajamento; 70%+ das views dos EUA; positivo e família; não juntar com outros filmes/marcas",
+  "fonte_dir": ".data/campanhas/cloudgirl/fonte",
+  "saida_dir": ".data/campanhas/cloudgirl/saida",
+  "categoria_youtube": "1",
+  "duracao_minima": 10,
+  "hashtags": "#CloudGirl #animation #animatedmovie",
+  "descricao_post": "Cloud Girl — only in theaters January 8, 2027 @vivakidsfilms",
+  "clipes": [
+    {
+      "id": "01-trailer-airbag",
+      "fonte": "montados/trailer-a.mp4",
+      "inicio": 0,
+      "fim": 40.3,
+      "layout": "cheio",
+      "texto": "Hugh Laurie voicing a talking guinea pig 😂",
+      "titulo": "Cloud Girl - the guinea pig who can talk (official trailer)"
+    },
+    {
+      "id": "02-trailer-voar",
+      "fonte": "montados/trailer-b.mp4",
+      "inicio": 0,
+      "fim": 30.5,
+      "layout": "cheio",
+      "texto": "this new animated movie looks so good 🥹",
+      "titulo": "Cloud Girl - Providence can fly (official trailer)"
+    },
+    {
+      "id": "03-airbag-apresenta",
+      "fonte": "01 Trailer and Film Clips/Meet Providence Clip 9x16.mp4",
+      "inicio": 81.0,
+      "fim": 101.5,
+      "layout": "cheio",
+      "texto": "the narrator of this movie is a guinea pig 😂",
+      "titulo": "Cloud Girl - meet Airbag the guinea pig"
+    },
+    {
+      "id": "04-providence-caos",
+      "fonte": "01 Trailer and Film Clips/Meet Providence Clip 9x16.mp4",
+      "inicio": 25.0,
+      "fim": 61.5,
+      "layout": "cheio",
+      "texto": "Providence is pure chaos and I love her",
+      "titulo": "Cloud Girl - meet Providence"
+    },
+    {
+      "id": "05-livraria",
+      "fonte": "01 Trailer and Film Clips/Meet Providence Clip 9x16.mp4",
+      "inicio": 0.0,
+      "fim": 24.6,
+      "layout": "cheio",
+      "texto": "when you're in a hurry at the bookstore 😅",
+      "titulo": "Cloud Girl - the bookstore scene"
+    },
+    {
+      "id": "06-tio-jason",
+      "fonte": "01 Trailer and Film Clips/Meet Providence Clip 9x16.mp4",
+      "inicio": 62.0,
+      "fim": 81.0,
+      "layout": "cheio",
+      "texto": "every family has an Uncle Jason 😂",
+      "titulo": "Cloud Girl - Uncle Jason, champion of dubious inventions"
+    },
+    {
+      "id": "07-voando",
+      "fonte": "02 Clips/Cloud Girl Flying.mp4",
+      "inicio": 0.0,
+      "fim": 30.0,
+      "layout": "meme_escuro",
+      "texto": "she just jumped out of a plane 😳",
+      "titulo": "Cloud Girl - Providence flying scene"
+    },
+    {
+      "id": "08-musica-nuvens",
+      "fonte": "02 Clips/Cloud Girl_Providence Singing Scene.mp4",
+      "inicio": 0.0,
+      "fim": 28.8,
+      "layout": "meme_escuro",
+      "texto": "Providence's song gave me chills 🥹",
+      "titulo": "Cloud Girl - Providence singing in the clouds"
+    },
+    {
+      "id": "09-musica-passaro",
+      "fonte": "02 Clips/Cloud Girl_Providence Singing Scene.mp4",
+      "inicio": 43.6,
+      "fim": 67.5,
+      "layout": "meme_escuro",
+      "texto": "this song is stuck in my head now",
+      "titulo": "Cloud Girl - \"Now I'm like a bird\""
+    },
+    {
+      "id": "10-correndo-cinema",
+      "fonte": "02 Clips/Cloud Girl_Running to theaters Meme_1080x1350.mp4",
+      "inicio": 0.0,
+      "fim": 11.2,
+      "layout": "meme_escuro",
+      "texto": "accurate 😂",
+      "titulo": "Cloud Girl - running to theaters on January 8"
+    },
+    {
+      "id": "11-faith-estudio",
+      "fonte": "03 Providence_s Song/Faith Delaney Recording Song 1.mp4",
+      "inicio": 33.0,
+      "fim": 67.0,
+      "layout": "meme_escuro",
+      "texto": "the voice behind Cloud Girl recording her song 🥹",
+      "titulo": "Faith Delaney recording Providence's song (Cloud Girl)"
+    },
+    {
+      "id": "12-faith-gravando",
+      "fonte": "03 Providence_s Song/Faith Delaney Recording Song 2.mp4",
+      "inicio": 25.0,
+      "fim": 54.5,
+      "layout": "meme_escuro",
+      "texto": "she nailed this in the booth 🔥",
+      "titulo": "Faith Delaney in the recording booth - Cloud Girl"
+    },
+    {
+      "id": "13-faith-primeira-vez",
+      "fonte": "03 Providence_s Song/Faith recording 1 Luc Bossi_Shortened.mp4",
+      "inicio": 0.0,
+      "fim": 30.5,
+      "layout": "meme_escuro",
+      "texto": "her first time singing at this level 🥹",
+      "titulo": "Faith Delaney sings Providence's song - Cloud Girl"
+    }
+  ]
+}

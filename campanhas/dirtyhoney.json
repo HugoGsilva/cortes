@@ -1,0 +1,77 @@
+{
+  "canal": "vocal",
+  "campanha": "The Clip Ship: Dirty Honey | Clipping",
+  "url": "https://contentrewards.com/c/campaigns/ad0c40b2-77e3-4cf2-aef4-18603cb7e291",
+  "brief": "https://docs.google.com/document/d/1OAFj4QfiA3E5i1LLbw17yJXY8svwTOk4CtZABb3qRQw",
+  "regras": "só a pasta aprovada (Dropbox); áudio ao vivo original; texto na tela obrigatório (banco do brief, minúsculo); >= 8 s; #dirtyhoney #performance; likes e comentários ligados; 1x por plataforma; público Tier 1; aprovação manual: gravar o analytics DO VÍDEO depois de 2.000 views",
+  "fonte_dir": ".data/campanhas/dirtyhoney/fonte",
+  "saida_dir": ".data/campanhas/dirtyhoney/saida",
+  "duracao_minima": 8,
+  "hashtags": "#dirtyhoney #performance #rock",
+  "descricao_post": "Dirty Honey live. New album Catch My Butterfly out January 15, 2027.",
+  "clipes": [
+    {
+      "id": "01-lights-out-refrao",
+      "fonte": "Lights Out Live -1.mp4",
+      "inicio": 0.0,
+      "fim": 23.5,
+      "layout": "cheio",
+      "texto": "how is this band not bigger",
+      "titulo": "Dirty Honey - Lights Out (live)"
+    },
+    {
+      "id": "02-lights-out-voz",
+      "fonte": "Lights Out Live -1.mp4",
+      "inicio": 37.0,
+      "fim": 62.2,
+      "layout": "cheio",
+      "texto": "this man's voice is not real",
+      "titulo": "Dirty Honey - Lights Out (live on the rooftop)"
+    },
+    {
+      "id": "03-lights-out-ponte",
+      "fonte": "Lights Out Live -2.mp4",
+      "inicio": 19.5,
+      "fim": 54.0,
+      "layout": "cheio",
+      "texto": "rock isn't dead, it just moved here",
+      "titulo": "Dirty Honey - Lights Out (live)"
+    },
+    {
+      "id": "04-lights-out-final",
+      "fonte": "Lights Out Live -2.mp4",
+      "inicio": 58.0,
+      "fim": 84.0,
+      "layout": "cheio",
+      "texto": "turn your volume all the way up",
+      "titulo": "Dirty Honey - Lights Out live performance"
+    },
+    {
+      "id": "05-american-lies",
+      "fonte": "American Lies 9x16.mp4",
+      "inicio": 0.0,
+      "fim": 32.5,
+      "layout": "cheio",
+      "texto": "they really don't make bands like this anymore",
+      "titulo": "Dirty Honey - American Lies (live)"
+    },
+    {
+      "id": "06-butterfly-vocal",
+      "fonte": "DH_CatchMyButterfly_Tease_D.mp4",
+      "inicio": 0.0,
+      "fim": 35.5,
+      "layout": "cheio",
+      "texto": "no autotune, just this",
+      "titulo": "Dirty Honey - Catch My Butterfly (vocal take)"
+    },
+    {
+      "id": "07-butterfly-guitarra",
+      "fonte": "DH_CatchMyButterfly_Tease_C.mp4",
+      "inicio": 0.0,
+      "fim": 40.9,
+      "layout": "meme_escuro",
+      "texto": "born in the wrong decade energy",
+      "titulo": "Dirty Honey - Catch My Butterfly (guitar)"
+    }
+  ]
+}
