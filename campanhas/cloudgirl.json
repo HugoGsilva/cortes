@@ -128,6 +128,78 @@
       "layout": "meme_escuro",
       "texto": "her first time singing at this level 🥹",
       "titulo": "Faith Delaney sings Providence's song - Cloud Girl"
+    },
+    {
+      "id": "14-trailer-missao",
+      "fonte": "montados/trailer-c.mp4",
+      "inicio": 0,
+      "fim": 22.9,
+      "layout": "cheio",
+      "texto": "\"this is my mission\" 🥹",
+      "titulo": "Cloud Girl - Providence's mission (official trailer)"
+    },
+    {
+      "id": "15-voando-final",
+      "fonte": "02 Clips/Cloud Girl Flying.mp4",
+      "inicio": 30.0,
+      "fim": 58.0,
+      "layout": "meme_escuro",
+      "texto": "this scene had me holding my breath 😳",
+      "titulo": "Cloud Girl - the flying scene"
+    },
+    {
+      "id": "16-musica-final",
+      "fonte": "02 Clips/Cloud Girl_Providence Singing Scene.mp4",
+      "inicio": 60.0,
+      "fim": 75.9,
+      "layout": "meme_escuro",
+      "texto": "the ending of this scene 😂",
+      "titulo": "Cloud Girl - \"please wake me up\""
+    },
+    {
+      "id": "17-faith-voando",
+      "fonte": "04 Animation Making Of/In-Booth Recordings/Faith Delaney GIRL Luc Bossi.mp4",
+      "inicio": 76.0,
+      "fim": 103.5,
+      "layout": "cheio",
+      "texto": "the voice of Providence in the booth 🥹",
+      "titulo": "Faith Delaney voicing Providence - Cloud Girl"
+    },
+    {
+      "id": "18-faith-flamingo",
+      "fonte": "04 Animation Making Of/In-Booth Recordings/Faith Delaney GIRL Luc Bossi.mp4",
+      "inicio": 24.0,
+      "fim": 56.0,
+      "layout": "cheio",
+      "texto": "how they record an animated movie 🎙️",
+      "titulo": "Cloud Girl - behind the voice of Providence"
+    },
+    {
+      "id": "19-faith-direcao",
+      "fonte": "04 Animation Making Of/In-Booth Recordings/Faith GIRL Luc Bossi.mp4",
+      "inicio": 14.0,
+      "fim": 41.0,
+      "layout": "meme_escuro",
+      "texto": "how voice actors record ONE line 😅",
+      "titulo": "Cloud Girl - in the recording booth with Faith Delaney"
+    },
+    {
+      "id": "20-faith-take",
+      "fonte": "04 Animation Making Of/In-Booth Recordings/Faith recording 2 Luc Bossi.mp4",
+      "inicio": 0.0,
+      "fim": 14.8,
+      "layout": "meme_escuro",
+      "texto": "the voice of Cloud Girl 🥹",
+      "titulo": "Faith Delaney sings - Cloud Girl"
+    },
+    {
+      "id": "21-faith-not-that",
+      "fonte": "04 Animation Making Of/In-Booth Recordings/Faith recording 4 Luc Bossi.mp4",
+      "inicio": 0.0,
+      "fim": 11.2,
+      "layout": "meme_escuro",
+      "texto": "voice acting is harder than it looks 😅",
+      "titulo": "Cloud Girl - voice acting behind the scenes"
     }
   ]
 }
