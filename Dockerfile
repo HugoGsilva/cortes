@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
 COPY app ./app
 COPY campanhas ./campanhas
 COPY canais.json ./canais.json
+COPY achados ./achados
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod 755 /entrypoint.sh
 

@@ -1,0 +1,25 @@
+{
+  "canal": "carro",
+  "campanha": "Garagem da Luzinha: achadinhos de carro (afiliado Shopee)",
+  "regras": "português; sem Content Rewards (não tem url de campanha); vídeo de IA (Flow/Veo) com a Luzinha, então vai com o selo de conteúdo sintético; o produto aparece como é, sem prometer o que ele não faz; o link vai na página /achados, que é o link do perfil do canal.",
+  "fonte_dir": ".data/canal/carro",
+  "saida_dir": ".data/campanhas/carro/saida",
+  "categoria_youtube": "2",
+  "idioma": "pt-BR",
+  "conteudo_sintetico": true,
+  "promocao_paga": true,
+  "hashtags": "#achadinhos #shopee #carro #organização #maternidade",
+  "descricao_post": "Achadinho de carro! O link está no perfil do canal, procure o número do vídeo.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão.",
+  "clipes": [
+    {
+      "id": "achado01-organizador",
+      "fonte": "achado01_gancho.mp4",
+      "inicio": 0,
+      "fim": 9.2,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Todo carro com criança precisa disso",
+      "pronto": true
+    }
+  ]
+}

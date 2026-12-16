@@ -517,6 +517,8 @@ def _enviar(plano: dict, clipe, quando: datetime | None, feitos: dict, caminho: 
         "defaultAudioLanguage": plano.get("idioma", "en"),
     }
     status = {"selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}
+    if plano.get("conteudo_sintetico"):  # vídeo realista feito por IA: o YouTube exige o selo
+        status["containsSyntheticMedia"] = True
     if quando is None:
         status["privacyStatus"] = "public"
     else:
