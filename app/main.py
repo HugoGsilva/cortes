@@ -17,6 +17,7 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 
+from app import achados as achados_mod
 from app import fila_vps, scheduler, twitch, youtube
 from app.ingest import vod_url
 from app.store import Store
@@ -105,6 +106,20 @@ def _job_or_404(job_id: str) -> dict:
 @app.get("/health")
 def health() -> dict:
     return {"ok": True, "busy": bool(store and store.active_count())}
+
+
+@app.get("/achados", response_class=HTMLResponse)
+def achados() -> str:
+    """Pública: é o link do perfil do canal da Luzinha."""
+    return achados_mod.pagina(achados_mod.carregar())
+
+
+@app.get("/achados/img/{nome}")
+def achados_img(nome: str) -> FileResponse:
+    caminho = achados_mod.imagem(nome)
+    if caminho is None:
+        raise HTTPException(status_code=404, detail="não encontrado")
+    return FileResponse(caminho, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/", response_class=HTMLResponse)

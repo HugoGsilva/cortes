@@ -439,6 +439,21 @@ def test_envio_declara_promocao_paga_por_padrao_e_o_plano_pode_desligar(tmp_path
     assert feitos[-1][3]["paidProductPlacementDetails"]["hasPaidProductPlacement"] is False
 
 
+def test_plano_de_video_de_ia_declara_conteudo_sintetico(tmp_path, uploads):
+    feitos, _ = uploads
+    a = _plano(tmp_path, "a", ["a1"])
+    _fila([a])
+    assert "containsSyntheticMedia" not in feitos[-1][2]
+    dados = json.loads(a.read_text(encoding="utf-8"))
+    dados["conteudo_sintetico"] = True
+    b = tmp_path / "b.json"
+    saida = tmp_path / "b" / "saida"; saida.mkdir(parents=True); (saida / "b1.mp4").write_bytes(b"x")
+    dados.update(saida_dir=str(saida), clipes=[{**dados["clipes"][0], "id": "b1"}])
+    b.write_text(json.dumps(dados), encoding="utf-8")
+    _fila([b])
+    assert feitos[-1][2]["containsSyntheticMedia"] is True
+
+
 def test_upload_real_pede_a_parte_de_promocao(monkeypatch, tmp_path):
     video = tmp_path / "v.mp4"
     video.write_bytes(b"x")
