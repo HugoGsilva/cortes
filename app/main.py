@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from app import achados as achados_mod
@@ -45,6 +45,27 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="cortes", docs_url=None, redoc_url=None, lifespan=_lifespan)
+
+_ROTAS_ACHADOS = ("/achados/img/", "/ir/")
+
+
+@app.middleware("http")
+async def _dominio_achados(request: Request, call_next):
+    """No domínio público dos achados só existem a página (na raiz), as fotos e os redirecionamentos."""
+    host = request.headers.get("host", "").split(":")[0].lower()
+    if host not in achados_mod.HOSTS:
+        return await call_next(request)
+    caminho = request.url.path
+    if caminho in ("/", "/achados"):
+        return HTMLResponse(_pagina_achados(request))
+    if caminho.startswith(_ROTAS_ACHADOS):
+        return await call_next(request)
+    return PlainTextResponse("não encontrado", status_code=404)
+
+
+def _pagina_achados(request: Request) -> str:
+    achados_mod.registrar(data_dir, "visita", request.headers.get("user-agent", ""))
+    return achados_mod.pagina(achados_mod.carregar())
 
 
 def _require_token() -> str:
@@ -109,9 +130,24 @@ def health() -> dict:
 
 
 @app.get("/achados", response_class=HTMLResponse)
-def achados() -> str:
+def achados(request: Request) -> str:
     """Pública: é o link do perfil do canal da Luzinha."""
-    return achados_mod.pagina(achados_mod.carregar())
+    return _pagina_achados(request)
+
+
+@app.get("/ir/{n}")
+def achados_ir(n: int, request: Request) -> RedirectResponse:
+    """Botão da página: conta o clique e manda para o link de afiliado."""
+    link = achados_mod.destino(n)
+    if link is None:
+        raise HTTPException(status_code=404, detail="achado não encontrado")
+    achados_mod.registrar(data_dir, "clique", request.headers.get("user-agent", ""), n)
+    return RedirectResponse(link, status_code=302, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/achados/stats", response_class=PlainTextResponse)
+def achados_stats(dias: int = 7, _auth_ok: None = Depends(_auth)) -> str:
+    return achados_mod.resumo(data_dir, dias)
 
 
 @app.get("/achados/img/{nome}")

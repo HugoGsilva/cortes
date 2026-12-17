@@ -167,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("baixar")
     sub.add_parser("dry-run")
     sub.add_parser("ativar")
+    ac = sub.add_parser("achados", help="visitas e cliques da página de achados")
+    ac.add_argument("--dias", type=int, default=7)
     sub.add_parser("desativar")
     args = parser.parse_args(argv)
 
@@ -180,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
         baixar()
     elif args.cmd == "dry-run":
         print(_pedir("POST", "/fila/rodada?dry_run=true", dados=b"").decode("utf-8"))
+    elif args.cmd == "achados":
+        print(_pedir("GET", f"/achados/stats?dias={args.dias}").decode("utf-8"), end="")
     elif args.cmd in ("ativar", "desativar"):
         print(json.loads(_pedir("POST", "/fila/ativa", json_corpo={"ativa": args.cmd == "ativar"})))
     return 0
