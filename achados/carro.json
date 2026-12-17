@@ -2,6 +2,7 @@
   {
     "n": 1,
     "nome": "Organizador de encosto",
+    "frase": "Um bolso pra cada coisa e o banco de trás organizado.",
     "preco": 19.21,
     "link": "https://s.shopee.com.br/1LiAAocsm1",
     "ativo": true
@@ -9,6 +10,7 @@
   {
     "n": 2,
     "nome": "Espelho para ver o bebê",
+    "frase": "Gruda no vidro e você vê o bebê pelo retrovisor.",
     "preco": 30.39,
     "link": "https://s.shopee.com.br/5fr9Kmdz4T",
     "ativo": true
@@ -23,6 +25,7 @@
   {
     "n": 4,
     "nome": "Mesinha de banco traseiro",
+    "frase": "Lanche e lápis no lugar a viagem toda.",
     "preco": 157.61,
     "link": "https://s.shopee.com.br/qltZu9EwR",
     "ativo": true
@@ -30,6 +33,7 @@
   {
     "n": 5,
     "nome": "Cortina para janela",
+    "frase": "Bloqueia o sol na janela e ainda é fofa.",
     "preco": 33.9,
     "link": "https://s.shopee.com.br/Lpcyvd9ng",
     "ativo": true
@@ -37,6 +41,7 @@
   {
     "n": 6,
     "nome": "Lixeirinha de carro",
+    "frase": "Cabe um monte e fecha certinho.",
     "preco": 55.19,
     "link": "https://s.shopee.com.br/qltZrwqfU",
     "ativo": true
@@ -51,6 +56,7 @@
   {
     "n": 8,
     "nome": "Preenchedor do vão do banco",
+    "frase": "Chave, moeda e celular não caem mais no vão.",
     "preco": 19.98,
     "link": "https://s.shopee.com.br/6L6q7z6hz8",
     "ativo": true
@@ -58,6 +64,7 @@
   {
     "n": 9,
     "nome": "Suporte de celular magnético",
+    "frase": "Gruda no painel e o GPS fica bem na sua frente.",
     "preco": 37.0,
     "link": "https://s.shopee.com.br/LpcyxlUbK",
     "ativo": true
@@ -65,6 +72,7 @@
   {
     "n": 10,
     "nome": "Gel brilho de painel",
+    "frase": "Painel brilhando e cheirosinho numa passada só.",
     "preco": 20.58,
     "link": "https://s.shopee.com.br/50bSXXlKFi",
     "ativo": true

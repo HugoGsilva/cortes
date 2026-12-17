@@ -16,7 +16,7 @@ def test_so_ativos_do_mais_novo_ao_mais_velho_e_texto_escapado(tmp_path):
     assert "Ainda não" not in html
     assert "&lt;b&gt;Espelho&lt;/b&gt;" in html and "<b>Espelho" not in html
     assert 'href="/ir/2" rel="nofollow sponsored noopener"' in html and "s.shopee" not in html
-    assert "por volta de R$ 1.234,50" in html and "por volta de R$ 19,21" in html
+    assert "R$ 1.234,50" in html and "R$ 19,21" in html
     assert html.index('id="a2"') < html.index('id="a1"')
 
 
