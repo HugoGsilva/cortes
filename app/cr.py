@@ -79,7 +79,8 @@ def campanha_aberta(campanha: str) -> bool:
 
 def motivo_fora_da_fila(campanha: str) -> str | None:
     """Por que não vale postar para a campanha agora (None = pode postar). A fila posta antes de
-    mandar o link, então campanha pausada/fechada ou com pré-aprovação do rascunho não aproveita o post."""
+    mandar o link, então campanha pausada/fechada, com pré-aprovação do rascunho ou que não paga YouTube
+    não aproveita o post."""
     resp = _http(f"{ORIGEM}/api/campaign/campaigns/{campanha}")
     dados = (resp.json() or {}).get("data")
     if not dados:
@@ -88,8 +89,12 @@ def motivo_fora_da_fila(campanha: str) -> str | None:
         return f"campanha {dados.get('status') or 'inativa'}"
     if dados.get("submissionsClosedAt"):
         return "envios fechados"
-    if ((dados.get("configuration") or {}).get("requirement") or {}).get("preApproval"):
+    config = dados.get("configuration") or {}
+    if (config.get("requirement") or {}).get("preApproval"):
         return "exige pré-aprovação do rascunho"
+    plataformas = [m.get("platform") for m in config.get("payoutModel") or [] if isinstance(m, dict)]
+    if plataformas and "youtube" not in plataformas:
+        return "não paga YouTube (só " + ", ".join(plataformas) + ")"
     return None
 
 

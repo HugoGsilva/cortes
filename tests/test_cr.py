@@ -77,6 +77,9 @@ def test_resultados_do_envio(monkeypatch, status, corpo, estado):
     ({"status": "paused"}, "campanha paused"),
     ({"status": "active", "submissionsClosedAt": "2026-12-14T00:00:00Z"}, "envios fechados"),
     ({"status": "active", "configuration": {"requirement": {"preApproval": True}}}, "exige pré-aprovação do rascunho"),
+    ({"status": "active", "configuration": {"payoutModel": [{"platform": "tiktok"}, {"platform": "instagram"}]}},
+     "não paga YouTube (só tiktok, instagram)"),
+    ({"status": "active", "configuration": {"payoutModel": [{"platform": "tiktok"}, {"platform": "youtube"}]}}, None),
 ])
 def test_motivo_fora_da_fila(monkeypatch, dados, motivo):
     monkeypatch.setattr(cr, "_http", lambda *a, **k: _resposta(200, {"data": dados}))
