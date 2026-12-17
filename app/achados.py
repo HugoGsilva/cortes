@@ -29,62 +29,137 @@ def carregar(arquivo: Path | None = None) -> list[dict]:
     return sorted((i for i in itens if i.get("ativo")), key=lambda i: i["n"], reverse=True)
 
 
+CANAL = "https://www.youtube.com/channel/UCG7B5W81IyK0gUhQjSgCY7g"
+_SHOPEE = 'rel="nofollow sponsored noopener" target="_blank"'
+_SETA = ('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h13m-5-6 6 6-6 6" '
+         'fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
 def _preco(valor: float | None) -> str:
     if not valor:
         return ""
-    return "por volta de R$ " + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return "R$ " + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def _card(item: dict) -> str:
+def _card(item: dict, ordem: int) -> str:
     n = int(item["n"])
+    nome = escape(item["nome"])
+    frase = f'<p class="frase">{escape(item["frase"])}</p>' if item.get("frase") else ""
+    preco = _preco(item.get("preco"))
+    valor = f'<p class="preco"><small>preço aprox.</small>{escape(preco)}</p>' if preco else ""
+    carga = "eager" if ordem < 2 else "lazy"
     return f"""
   <article class="card" id="a{n}">
-    <img src="/achados/img/{n:02d}.jpg" alt="{escape(item['nome'])}" loading="lazy" width="600" height="600">
+    <a class="foto" href="/ir/{n}" {_SHOPEE} tabindex="-1" aria-hidden="true">
+      <img src="/achados/img/{n:02d}.jpg" alt="" loading="{carga}" width="600" height="600">
+    </a>
+    <span class="placa" aria-label="achadinho #{n}"><span class="faixa">achadinho</span><b>#{n}</b></span>
     <div class="info">
-      <span class="num">achadinho #{n}</span>
-      <h2>{escape(item['nome'])}</h2>
-      <p class="preco">{escape(_preco(item.get('preco')))}</p>
-      <a class="botao" href="/ir/{n}" rel="nofollow sponsored noopener" target="_blank">Ver na Shopee</a>
+      <h2>{nome}</h2>{frase}
+      <div class="compra">{valor}
+        <a class="botao" href="/ir/{n}" {_SHOPEE}>Ver na Shopee {_SETA}</a>
+      </div>
     </div>
   </article>"""
 
 
 def pagina(itens: list[dict]) -> str:
-    cards = "".join(_card(i) for i in itens) or '<p class="vazio">Os achadinhos chegam já já.</p>'
+    cards = "".join(_card(i, k) for k, i in enumerate(itens)) or '<p class="vazio">Os achadinhos chegam já já.</p>'
+    placas = "".join(
+        f'<a class="mini" href="#a{n}">#{n}</a>' for n in sorted(int(i["n"]) for i in itens)
+    )
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Achadinhos da Garagem da Luzinha</title>
+<title>Achadinhos da Luzinha</title>
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c1d22">
+<meta property="og:title" content="Achadinhos da Luzinha">
+<meta property="og:description" content="Os achadinhos de carro dos vídeos da Garagem da Luzinha, com link direto pra Shopee.">
+<meta property="og:image" content="https://achadosluzinha.shulas.cloud/achados/img/00.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <style>
-  :root {{ --rosa: #ff4f8b; --tinta: #1e1f24; --fundo: #fff7fa; }}
+  :root {{
+    --grafite: #1c1d22; --rosa: #ff4f8b; --rosa-fundo: #d8326c; --azul: #1f4fa8;
+    --placa: #fbfbf8; --chao: #eef0f3; --cinza: #5b5d66;
+    --placa-fonte: "Saira Condensed", "Arial Narrow", system-ui, sans-serif;
+  }}
   * {{ box-sizing: border-box; }}
-  body {{ margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fundo); color: var(--tinta); }}
-  header {{ padding: 28px 20px 12px; text-align: center; }}
-  header h1 {{ margin: 0; font-size: 1.5rem; }}
-  header p {{ margin: 6px 0 0; color: #5b5d66; }}
-  main {{ max-width: 480px; margin: 0 auto; padding: 8px 16px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }}
-  .card {{ background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 2px 10px rgba(30,31,36,.08); }}
-  .card img {{ display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: #eee; }}
-  .info {{ padding: 14px 16px 18px; }}
-  .num {{ display: inline-block; background: var(--rosa); color: #fff; font-weight: 700; font-size: .85rem; padding: 3px 10px; border-radius: 999px; }}
-  h2 {{ margin: 10px 0 4px; font-size: 1.15rem; }}
-  .preco {{ margin: 0 0 14px; color: #5b5d66; }}
-  .botao {{ display: block; text-align: center; background: var(--rosa); color: #fff; text-decoration: none; font-weight: 700; padding: 14px; border-radius: 12px; font-size: 1.05rem; }}
-  .vazio {{ text-align: center; color: #5b5d66; }}
-  footer {{ max-width: 480px; margin: 0 auto; padding: 0 20px 32px; font-size: .8rem; color: #7a7c85; text-align: center; }}
+  html {{ scroll-behavior: smooth; }}
+  body {{ margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--chao); color: var(--grafite); }}
+  a:focus-visible {{ outline: 3px solid var(--rosa); outline-offset: 3px; }}
+
+  .topo {{ background: radial-gradient(120% 90% at 50% 120%, rgba(255,79,139,.38), transparent 60%), var(--grafite);
+          color: #fff; text-align: center; padding: 26px 20px 22px; }}
+  .avatar {{ width: 88px; height: 88px; border-radius: 50%; border: 3px solid var(--rosa); display: block; margin: 0 auto 12px;
+            box-shadow: 0 0 0 6px rgba(255,79,139,.18); background: var(--rosa); }}
+  .topo h1 {{ margin: 0; font: 800 2.1rem/1 var(--placa-fonte); text-transform: uppercase; letter-spacing: .01em; }}
+  .topo h1 span {{ color: var(--rosa); }}
+  .topo p {{ margin: 10px auto 0; max-width: 30ch; color: #d4d5db; }}
+
+  .numeros {{ position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+             padding: 10px 12px; background: rgba(28,29,34,.96); backdrop-filter: blur(6px); }}
+  .numeros::-webkit-scrollbar {{ display: none; }}
+  .numeros-dentro {{ display: flex; gap: 6px; margin: 0 auto; }}
+  .mini {{ flex: none; min-width: 40px; text-align: center; text-decoration: none; color: var(--grafite);
+          background: linear-gradient(var(--azul) 0 7px, var(--placa) 7px); border: 2px solid #0e0f12; border-radius: 5px;
+          font: 800 1.2rem/1 var(--placa-fonte); padding: 11px 5px 4px; }}
+  .mini:active {{ transform: translateY(1px); }}
+
+  main {{ max-width: 1040px; margin: 0 auto; padding: 18px 16px 8px; display: grid;
+         grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 18px; }}
+  .card {{ position: relative; background: #fff; border-radius: 20px; overflow: hidden; scroll-margin-top: 76px;
+          box-shadow: 0 1px 2px rgba(28,29,34,.06), 0 6px 18px rgba(28,29,34,.08); }}
+  .card:target {{ outline: 3px solid var(--rosa); outline-offset: 3px; animation: chegou 1s ease-out 1; }}
+  @keyframes chegou {{ 0% {{ transform: scale(.97); }} 50% {{ transform: scale(1.01); }} 100% {{ transform: none; }} }}
+  .foto img {{ display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: #e3e5e9; }}
+
+  .placa {{ position: absolute; top: 12px; left: 12px; background: var(--placa); border: 2px solid #0e0f12; border-radius: 7px;
+           overflow: hidden; text-align: center; box-shadow: 0 3px 10px rgba(0,0,0,.25); pointer-events: none; }}
+  .faixa {{ display: block; background: var(--azul); color: #fff; font: 700 .68rem/1 var(--placa-fonte);
+           letter-spacing: .16em; text-transform: uppercase; padding: 4px 12px 3px; }}
+  .placa b {{ display: block; font: 800 2.2rem/1 var(--placa-fonte); padding: 2px 14px 4px; }}
+
+  .info {{ padding: 16px 18px 18px; }}
+  h2 {{ margin: 0; font: 700 1.5rem/1.1 var(--placa-fonte); }}
+  .frase {{ margin: 6px 0 0; color: var(--cinza); }}
+  .compra {{ display: flex; align-items: center; gap: 14px; margin-top: 16px; }}
+  .preco {{ margin: 0; font-weight: 800; font-size: 1.3rem; white-space: nowrap; line-height: 1.1; }}
+  .preco small {{ display: block; font-size: .7rem; font-weight: 600; color: var(--cinza); text-transform: uppercase; letter-spacing: .06em; }}
+  .botao {{ flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px;
+           background: var(--rosa); color: #fff; text-decoration: none; font-weight: 800; font-size: 1.08rem;
+           border-radius: 14px; box-shadow: 0 4px 0 var(--rosa-fundo); transition: transform .08s, box-shadow .08s; }}
+  .botao:active {{ transform: translateY(3px); box-shadow: 0 1px 0 var(--rosa-fundo); }}
+  .botao svg {{ transition: transform .2s; }}
+  .botao:hover svg {{ transform: translateX(3px); }}
+  .vazio {{ text-align: center; color: var(--cinza); grid-column: 1 / -1; }}
+
+  footer {{ max-width: 560px; margin: 0 auto; padding: 18px 20px 36px; font-size: .82rem; color: #6f717a; text-align: center; }}
+  footer a {{ display: inline-block; margin-bottom: 14px; color: var(--grafite); font-weight: 700; }}
+  @media (prefers-reduced-motion: reduce) {{
+    html {{ scroll-behavior: auto; }}
+    .card:target, .botao, .botao svg {{ animation: none; transition: none; }}
+  }}
 </style>
 </head>
 <body>
-<header>
-  <h1>Achadinhos da Luzinha</h1>
-  <p>Ache o número que apareceu no vídeo.</p>
+<header class="topo">
+  <img class="avatar" src="/achados/img/00.jpg" alt="Luzinha" width="88" height="88">
+  <h1>Achadinhos da <span>Luzinha</span></h1>
+  <p>Viu no vídeo?<br>Toque no número do achadinho.</p>
 </header>
+<nav class="numeros" aria-label="Ir para o achadinho"><div class="numeros-dentro">{placas}</div></nav>
 <main>{cards}
 </main>
-<footer>Links de afiliado da Shopee: se você comprar por eles, o canal ganha uma pequena comissão, sem custo a mais para você. Preço e estoque podem mudar; confira na Shopee.</footer>
+<footer>
+  <a href="{CANAL}" target="_blank" rel="noopener">Achadinho novo todo dia no canal Garagem da Luzinha</a><br>
+  Links de afiliado da Shopee: se você comprar por eles, o canal ganha uma pequena comissão, sem custo a mais para você.
+  Preço e estoque podem mudar; confira na Shopee.
+</footer>
 </body>
 </html>
 """
