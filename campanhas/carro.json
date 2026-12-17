@@ -20,6 +20,160 @@
       "texto": "",
       "titulo": "Todo carro com criança precisa disso",
       "pronto": true
+    },
+    {
+      "id": "02-espelho-garagem",
+      "fonte": "editados/02-espelho-garagem.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Dá pra ver o bebê sem virar pra trás",
+      "pronto": true,
+      "descricao": "Achadinho #2: espelho pra ver o bebê. O link está no perfil do canal, procure o #2.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "03-cortina-banco",
+      "fonte": "editados/03-cortina-banco.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Sol na cara da criança no carro? Resolvi",
+      "pronto": true,
+      "descricao": "Achadinho #5: cortina pra janela. O link está no perfil do canal, procure o #5.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "04-lixeira-garagem",
+      "fonte": "editados/04-lixeira-garagem.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Lixo no chão do carro? Acabou",
+      "pronto": true,
+      "descricao": "Achadinho #6: lixeirinha de carro. O link está no perfil do canal, procure o #6.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "05-suporte-painel",
+      "fonte": "editados/05-suporte-painel.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Suporte magnético que gruda na hora",
+      "pronto": true,
+      "descricao": "Achadinho #9: suporte magnético de celular. O link está no perfil do canal, procure o #9.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "06-preenchedor-garagem",
+      "fonte": "editados/06-preenchedor-garagem.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "O vão do banco engole tudo? Olha isso",
+      "pronto": true,
+      "descricao": "Achadinho #8: preenchedor do vão do banco. O link está no perfil do canal, procure o #8.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "07-gel-porta",
+      "fonte": "editados/07-gel-porta.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Painel com cara de carro novo",
+      "pronto": true,
+      "descricao": "Achadinho #10: gel brilho de painel. O link está no perfil do canal, procure o #10.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "09-organizador-banco",
+      "fonte": "editados/09-organizador-banco.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Banco de trás organizado de vez",
+      "pronto": true,
+      "descricao": "Achadinho #1: organizador de banco. O link está no perfil do canal, procure o #1.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "10-espelho-carro",
+      "fonte": "editados/10-espelho-carro.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Olho o bebê sem tirar o olho da estrada",
+      "pronto": true,
+      "descricao": "Achadinho #2: espelho pra ver o bebê. O link está no perfil do canal, procure o #2.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "11-lixeira-banco",
+      "fonte": "editados/11-lixeira-banco.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Lixeirinha que pendura no banco do carro",
+      "pronto": true,
+      "descricao": "Achadinho #6: lixeirinha de carro. O link está no perfil do canal, procure o #6.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "12-cortina-janela",
+      "fonte": "editados/12-cortina-janela.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "A cortina mais fofa pro carro",
+      "pronto": true,
+      "descricao": "Achadinho #5: cortina pra janela. O link está no perfil do canal, procure o #5.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "13-suporte-mao",
+      "fonte": "editados/13-suporte-mao.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Ímã forte: o celular não cai",
+      "pronto": true,
+      "descricao": "Achadinho #9: suporte magnético de celular. O link está no perfil do canal, procure o #9.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "14-preenchedor-close",
+      "fonte": "editados/14-preenchedor-close.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Celular nunca mais cai no vão do banco",
+      "pronto": true,
+      "descricao": "Achadinho #8: preenchedor do vão do banco. O link está no perfil do canal, procure o #8.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "15-gel-painel",
+      "fonte": "editados/15-gel-painel.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Brilho e cheirinho de carro novo no painel",
+      "pronto": true,
+      "descricao": "Achadinho #10: gel brilho de painel. O link está no perfil do canal, procure o #10.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
+    },
+    {
+      "id": "16-bandeja-banco",
+      "fonte": "editados/16-bandeja-banco.mp4",
+      "inicio": 0,
+      "fim": 9.24,
+      "layout": "pronto",
+      "texto": "",
+      "titulo": "Até eu quero viajar no banco de trás",
+      "pronto": true,
+      "descricao": "Achadinho #4: mesinha de viagem. O link está no perfil do canal, procure o #4.\nContém link de afiliado: se você comprar por ele, o canal ganha uma pequena comissão."
     }
   ]
 }
