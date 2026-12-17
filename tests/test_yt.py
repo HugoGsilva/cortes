@@ -565,6 +565,10 @@ def test_agenda_mostra_o_que_ainda_da_para_mandar(tmp_path, capsys):
     a = _plano(tmp_path, "a", [], publicados={
         "perdido": reg(-31), "agora": reg(-10), "depois": reg(170), "longe": reg(60 * 40), "parado": reg(5, estacionado="x"),
     }, canal="vocal")
+    sem_campanha = yt.agenda_envio([a], agora)  # plano sem url (ex.: afiliado): nada a mandar
+    assert sem_campanha == []
+    a.write_text(json.dumps({**json.loads(a.read_text(encoding="utf-8")), "url": "https://contentrewards.com/c/campaigns/x"}),
+                 encoding="utf-8")
     agenda = yt.agenda_envio([a], agora)
     assert [(i["clipe"], i["agora"]) for i in agenda] == [("agora", True), ("depois", False)]
     yt.painel([a], com_api=False, agora=agora)

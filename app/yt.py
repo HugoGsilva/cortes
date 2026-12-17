@@ -715,6 +715,8 @@ def agenda_envio(planos: list[Path], agora: datetime | None = None, horas: int =
     itens = []
     for p in planos:
         plano, _ = carregar_plano(p)
+        if not plano.get("url"):
+            continue  # sem campanha (ex.: canal de afiliado): não há o que mandar
         feitos, _ = _registro(p)
         for clipe_id, info in feitos.items():
             if "estacionado" in info:
