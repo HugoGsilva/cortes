@@ -46,11 +46,49 @@ def test_resumo_conta_visitas_e_cliques_e_ignora_robos(tmp_path):
     assert achados.registrar(tmp_path, "clique", NAVEGADOR, 6)
     assert achados.registrar(tmp_path, "clique", NAVEGADOR, 6)
     assert not achados.registrar(tmp_path, "clique", "Googlebot/2.1", 6)
+    assert not achados.registrar(tmp_path, "visita", "WhatsApp/2.23")
     assert not achados.registrar(tmp_path, "visita", "")
     texto = achados.resumo(tmp_path)
-    assert "total         1        2" in texto
-    assert "#6: 2" in texto
+    linha_total = next(l for l in texto.splitlines() if l.startswith("total")).split()
+    assert linha_total[1:] == ["1", "0", "0", "2", "0"]
+    assert "robôs ignorados: 3" in texto
+    assert "cliques sem confirmação" in texto and "#6: 2" in texto
     assert "achados" in achados.resumo(tmp_path / "vazio")
+
+
+def test_resumo_separa_pessoas_buscas_e_cliques_confirmados(tmp_path):
+    sessao_a, sessao_b = "a" * 16, "b" * 16
+    achados.registrar(tmp_path, "visita", NAVEGADOR, origem="perfil")
+    achados.registrar(tmp_path, "pessoa", NAVEGADOR, origem="perfil", sessao=sessao_a)
+    achados.registrar(tmp_path, "pessoa", NAVEGADOR, referer="m.youtube.com", sessao=sessao_b)
+    achados.registrar(tmp_path, "busca", NAVEGADOR, 9, sessao=sessao_a)
+    achados.registrar(tmp_path, "clique", NAVEGADOR, 9, sessao=sessao_a)
+    achados.registrar(tmp_path, "clique", NAVEGADOR, 4)  # sem sessão: não confirmado
+    texto = achados.resumo(tmp_path)
+    linha_total = next(l for l in texto.splitlines() if l.startswith("total")).split()
+    assert linha_total[1:] == ["1", "2", "1", "2", "1"]
+    assert "pessoas que clicaram em algo: 1 de 2 (50%)" in texto
+    assert "perfil: 1" in texto and "m.youtube.com: 1" in texto
+    assert "buscas por número (placas do topo): #9: 1" in texto
+    assert "cliques confirmados por achado: #9: 1" in texto
+    assert "cliques sem confirmação" in texto and "#4: 1" in texto
+
+
+def test_registro_guarda_app_aparelho_e_valida_campos(tmp_path):
+    achados.registrar(tmp_path, "pessoa", NAVEGADOR, origem="Perfil<script>", referer="https://www.youtube.com/x",
+                      sessao="nao-e-hex", requested_with="com.google.android.youtube")
+    e = json.loads((tmp_path / achados.EVENTOS).read_text(encoding="utf-8"))
+    assert e["app"] == "youtube" and e["disp"] == "celular" and e["ref"] == "youtube.com"
+    assert "o" not in e and "s" not in e
+
+
+def test_app_de_reconhece_apps_e_navegadores():
+    assert achados.app_de("Mozilla/5.0 (iPhone) Instagram 300.0") == "instagram"
+    assert achados.app_de("Mozilla/5.0 [FBAN/FBIOS;FBAV/400.0]") == "facebook"
+    assert achados.app_de("Mozilla/5.0 (Linux; Android 14; wv) Chrome/120 Mobile") == "webview"
+    assert achados.app_de("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537.36") == "chrome"
+    assert achados.app_de("Mozilla/5.0 (iPhone) Version/17 Mobile Safari/604.1") == "safari"
+    assert achados.aparelho_de("Mozilla/5.0 (Windows NT 10.0) Chrome/120") == "computador"
 
 
 def test_dominio_publico_mostra_so_a_pagina_e_redireciona(tmp_path, monkeypatch):
@@ -69,4 +107,11 @@ def test_dominio_publico_mostra_so_a_pagina_e_redireciona(tmp_path, monkeypatch)
     assert cliente.get("/ir/9", headers=publico).status_code == 404
     for rota in ("/achados/stats", "/youtube/status", "/health"):
         assert cliente.get(rota, headers=publico).status_code == 404
-    assert "#6: 1" in achados.resumo(tmp_path)
+    assert cliente.post("/achados/v?e=pessoa&s=" + "c" * 16 + "&o=perfil", headers=publico).status_code == 204
+    assert cliente.post("/achados/v?e=busca&n=6&s=" + "c" * 16, headers=publico).status_code == 204
+    assert cliente.post("/achados/v?e=outra", headers=publico).status_code == 204
+    assert cliente.get("/ir/6?s=" + "c" * 16, headers=publico).status_code == 302
+    texto = achados.resumo(tmp_path)
+    assert "pessoas que clicaram em algo: 1 de 1 (100%)" in texto
+    assert "cliques confirmados por achado: #6: 1" in texto and "buscas por número (placas do topo): #6: 1" in texto
+    assert "perfil: 1" in texto

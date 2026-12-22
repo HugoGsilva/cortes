@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from app import achados as achados_mod
@@ -46,7 +46,7 @@ async def _lifespan(_app: FastAPI):
 
 app = FastAPI(title="cortes", docs_url=None, redoc_url=None, lifespan=_lifespan)
 
-_ROTAS_ACHADOS = ("/achados/img/", "/ir/")
+_ROTAS_ACHADOS = ("/achados/img/", "/ir/", "/achados/v")
 
 
 @app.middleware("http")
@@ -63,8 +63,14 @@ async def _dominio_achados(request: Request, call_next):
     return PlainTextResponse("não encontrado", status_code=404)
 
 
+def _registrar_achado(request: Request, tipo: str, n: int | None = None, **extra) -> None:
+    h = request.headers
+    achados_mod.registrar(data_dir, tipo, h.get("user-agent", ""), n, requested_with=h.get("x-requested-with", ""),
+                          origem=request.query_params.get("o", ""), **extra)
+
+
 def _pagina_achados(request: Request) -> str:
-    achados_mod.registrar(data_dir, "visita", request.headers.get("user-agent", ""))
+    _registrar_achado(request, "visita", referer=request.headers.get("referer", ""))
     return achados_mod.pagina(achados_mod.carregar())
 
 
@@ -141,8 +147,17 @@ def achados_ir(n: int, request: Request) -> RedirectResponse:
     link = achados_mod.destino(n)
     if link is None:
         raise HTTPException(status_code=404, detail="achado não encontrado")
-    achados_mod.registrar(data_dir, "clique", request.headers.get("user-agent", ""), n)
+    _registrar_achado(request, "clique", n, sessao=request.query_params.get("s", ""))
     return RedirectResponse(link, status_code=302, headers={"Cache-Control": "no-store"})
+
+
+@app.api_route("/achados/v", methods=["GET", "POST"], status_code=204)
+def achados_aviso(request: Request, e: str = "", n: int | None = None) -> Response:
+    """Beacon do JS da página: 'pessoa' ao abrir (navegador de verdade) e 'busca' ao tocar numa placa #N."""
+    if e in ("pessoa", "busca"):
+        _registrar_achado(request, e, n if e == "busca" and n is not None and 0 < n < 1000 else None,
+                          sessao=request.query_params.get("s", ""), referer=request.query_params.get("r", ""))
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/achados/stats", response_class=PlainTextResponse)

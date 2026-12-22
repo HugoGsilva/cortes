@@ -1,8 +1,14 @@
 """Página pública de achados do canal `carro` (o link do perfil do canal aponta para cá).
 
 Os dados ficam em achados/carro.json (versionado) e as fotos em achados/img/NN.jpg.
-No domínio próprio (HOSTS) a página é a raiz do site. Visitas e cliques (/ir/N, que redireciona
-para a Shopee) vão para DATA_DIR/achados_eventos.jsonl, sem IP nem cookie: só hora, tipo e número.
+No domínio próprio (HOSTS) a página é a raiz do site. Eventos vão para DATA_DIR/achados_eventos.jsonl,
+sem IP nem cookie: hora, tipo, número, app/aparelho (pelo user-agent), origem e uma sessão aleatória
+que só vive enquanto a página está aberta.
+- visita: o servidor entregou o HTML (inclui robôs que não rodam JS);
+- pessoa: o JS da página rodou (navegador de verdade) e avisou por beacon;
+- busca: tocou numa placa #N do topo (qual número o vídeo fez a pessoa procurar);
+- clique: passou por /ir/N; "confirmado" quando veio com a sessão do JS (gente, não pré-visualizador).
+Robôs conhecidos são anotados com "robo": true e ficam fora das contas.
 Só aparecem os achados com "ativo": true, do mais novo para o mais velho, para quem chega
 do vídeo mais recente achar o produto no topo.
 """
@@ -10,6 +16,7 @@ do vídeo mais recente achar o produto no topo.
 from __future__ import annotations
 
 import json
+import re
 import threading
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -19,7 +26,12 @@ from pathlib import Path
 PASTA = Path(__file__).resolve().parent.parent / "achados"
 HOSTS = {"achadosluzinha.shulas.cloud"}
 EVENTOS = "achados_eventos.jsonl"
-_ROBOS = ("bot", "crawl", "spider", "preview", "facebookexternalhit", "headless", "curl", "python", "wget")
+_ROBOS = ("bot", "crawl", "spider", "preview", "facebookexternalhit", "headless", "curl", "python", "wget",
+          "whatsapp", "googleother", "lighthouse", "httpclient", "okhttp", "go-http", "axios", "scrapy")
+_SESSAO = re.compile(r"[0-9a-f]{16}")
+_ORIGEM = re.compile(r"[a-z0-9-]{1,20}")
+_HOST = re.compile(r"(?:https?://)?([a-z0-9.-]{1,80})", re.I)
+_LIMITE_ARQUIVO = 50_000_000  # rota pública: não deixa um abuso encher o disco
 _trava = threading.Lock()
 
 
@@ -155,6 +167,7 @@ def pagina(itens: list[dict]) -> str:
 <nav class="numeros" aria-label="Ir para o achadinho"><div class="numeros-dentro">{placas}</div></nav>
 <main>{cards}
 </main>
+<script>{_JS}</script>
 <footer>
   <a href="{CANAL}" target="_blank" rel="noopener">Achadinho novo todo dia no canal Garagem da Luzinha</a><br>
   Links de afiliado da Shopee: se você comprar por eles, o canal ganha uma pequena comissão, sem custo a mais para você.
@@ -162,6 +175,31 @@ def pagina(itens: list[dict]) -> str:
 </footer>
 </body>
 </html>
+"""
+
+
+_JS = """
+(function () {
+  var b = new Uint8Array(8), s = "";
+  (window.crypto || window.msCrypto).getRandomValues(b);
+  for (var i = 0; i < b.length; i++) s += ("0" + b[i].toString(16)).slice(-2);
+  var o = (new URLSearchParams(location.search).get("o") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 20);
+  var r = document.referrer ? document.referrer.split("/")[2] || "" : "";
+  function avisa(extra) {
+    var u = "/achados/v?s=" + s + "&o=" + o + "&r=" + encodeURIComponent(r) + extra;
+    try { if (navigator.sendBeacon && navigator.sendBeacon(u)) return; } catch (e) {}
+    try { fetch(u, {method: "POST", keepalive: true}); } catch (e) {}
+  }
+  avisa("&e=pessoa");
+  document.querySelectorAll(".mini").forEach(function (a) {
+    a.addEventListener("click", function () { avisa("&e=busca&n=" + a.getAttribute("href").replace(/\\D/g, "")); });
+  });
+  document.querySelectorAll('a[href^="/ir/"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      a.href = a.getAttribute("href").split("?")[0] + "?s=" + s + (o ? "&o=" + o : "");
+    });
+  });
+})();
 """
 
 
@@ -181,43 +219,144 @@ def destino(n: int, itens: list[dict] | None = None) -> str | None:
     return None
 
 
-def registrar(data_dir: Path, tipo: str, user_agent: str, n: int | None = None) -> bool:
-    """Anota uma visita ou clique; ignora robôs (pré-visualização de link, verificador do YouTube)."""
-    if not user_agent or any(r in user_agent.lower() for r in _ROBOS):
-        return False
-    linha = {"t": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tipo": tipo}
+def app_de(user_agent: str, requested_with: str = "") -> str:
+    """De qual app/navegador veio (pelo user-agent e X-Requested-With do WebView do Android)."""
+    ua = (user_agent or "").lower()
+    rw = (requested_with or "").lower()
+    if "youtube" in rw or "youtube" in ua:
+        return "youtube"
+    for marca, nome in (("instagram", "instagram"), ("fban", "facebook"), ("fbav", "facebook"), ("fb_iab", "facebook"),
+                        ("musical_ly", "tiktok"), ("bytedance", "tiktok"), ("tiktok", "tiktok"), ("pinterest", "pinterest"),
+                        ("telegram", "telegram")):
+        if marca in ua or marca in rw:
+            return nome
+    if "; wv)" in ua or rw:
+        return "webview"
+    for marca, nome in (("edg", "edge"), ("samsungbrowser", "samsung"), ("crios", "chrome"), ("chrome", "chrome"),
+                        ("firefox", "firefox"), ("fxios", "firefox"), ("safari", "safari")):
+        if marca in ua:
+            return nome
+    return "outro"
+
+
+def aparelho_de(user_agent: str) -> str:
+    ua = (user_agent or "").lower()
+    return "celular" if any(m in ua for m in ("mobile", "android", "iphone", "ipad")) else "computador"
+
+
+def host_de(url: str) -> str:
+    """Só o domínio de um Referer/document.referrer ("" se vazio ou inválido)."""
+    achou = _HOST.match((url or "").strip())
+    host = achou.group(1).lower() if achou else ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def eh_robo(user_agent: str) -> bool:
+    return not user_agent or any(r in user_agent.lower() for r in _ROBOS)
+
+
+def registrar(data_dir: Path, tipo: str, user_agent: str, n: int | None = None, *, origem: str = "",
+              referer: str = "", sessao: str = "", requested_with: str = "") -> bool:
+    """Anota um evento. Devolve False para robôs (que ficam anotados só para a contagem de robôs)."""
+    robo = eh_robo(user_agent)
+    linha: dict = {"t": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tipo": tipo}
     if n is not None:
         linha["n"] = n
-    with _trava, (data_dir / EVENTOS).open("a", encoding="utf-8") as f:
-        f.write(json.dumps(linha) + "\n")
-    return True
+    if robo:
+        linha["robo"] = True
+    else:
+        linha["app"] = app_de(user_agent, requested_with)
+        linha["disp"] = aparelho_de(user_agent)
+    origem = (origem or "").lower()
+    if _ORIGEM.fullmatch(origem):
+        linha["o"] = origem
+    ref = host_de(referer)
+    if ref and ref not in HOSTS:
+        linha["ref"] = ref
+    if _SESSAO.fullmatch(sessao or ""):
+        linha["s"] = sessao
+    arquivo = data_dir / EVENTOS
+    with _trava:
+        if arquivo.exists() and arquivo.stat().st_size > _LIMITE_ARQUIVO:
+            return False
+        with arquivo.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(linha) + "\n")
+    return not robo
+
+
+def _lista(contador: Counter, prefixo: str = "") -> str:
+    return ", ".join(f"{prefixo}{k}: {v}" for k, v in contador.most_common()) or "-"
 
 
 def resumo(data_dir: Path, dias: int = 7, agora: datetime | None = None) -> str:
-    """Visitas e cliques por achado nos últimos `dias` dias (horário de Brasília)."""
+    """Visitas, pessoas, buscas e cliques nos últimos `dias` dias (horário de Brasília), sem robôs."""
     arquivo = data_dir / EVENTOS
     agora = agora or datetime.now(timezone.utc)
     corte = agora - timedelta(days=dias)
     brt = timezone(timedelta(hours=-3))
-    visitas: Counter = Counter()
-    cliques: Counter = Counter()
-    por_n: Counter = Counter()
+    por_dia: dict[str, Counter] = {}
+    robos = 0
+    origem: Counter = Counter()
+    apps: Counter = Counter()
+    disp: Counter = Counter()
+    buscas: Counter = Counter()
+    cliques_n: Counter = Counter()
+    confirmados_n: Counter = Counter()
+    sessoes: set[str] = set()
+    sessoes_clique: set[str] = set()
     if arquivo.exists():
         for linha in arquivo.read_text(encoding="utf-8").splitlines():
-            e = json.loads(linha)
-            t = datetime.fromisoformat(e["t"])
+            try:
+                e = json.loads(linha)
+                t = datetime.fromisoformat(e["t"])
+            except (ValueError, KeyError, TypeError):
+                continue
             if t < corte:
                 continue
-            dia = t.astimezone(brt).strftime("%d/%m")
-            if e["tipo"] == "visita":
-                visitas[dia] += 1
-            else:
-                cliques[dia] += 1
-                por_n[e.get("n")] += 1
-    linhas = [f"achados: últimos {dias} dias (horário de Brasília)", "dia     visitas  cliques"]
-    for dia in sorted(set(visitas) | set(cliques), key=lambda d: d[3:] + d[:2]):
-        linhas.append(f"{dia}   {visitas[dia]:>7}  {cliques[dia]:>7}")
-    linhas.append(f"total   {sum(visitas.values()):>7}  {sum(cliques.values()):>7}")
-    if por_n:
-        linhas.append("cliques por achado: " + ", ".join(f"#{n}: {c}" for n, c in por_n.most_common()))
+            if e.get("robo"):
+                robos += 1
+                continue
+            dia = por_dia.setdefault(t.astimezone(brt).strftime("%d/%m"), Counter())
+            tipo, s = e.get("tipo"), e.get("s")
+            if tipo == "visita":
+                dia["visitas"] += 1
+            elif tipo == "pessoa":
+                dia["pessoas"] += 1
+                if s:
+                    sessoes.add(s)
+                origem[e.get("o") or e.get("ref") or "direto"] += 1
+                apps[e.get("app", "?")] += 1
+                disp[e.get("disp", "?")] += 1
+            elif tipo == "busca":
+                dia["buscas"] += 1
+                buscas[e.get("n")] += 1
+            elif tipo == "clique":
+                dia["cliques"] += 1
+                cliques_n[e.get("n")] += 1
+                if s:
+                    dia["confirmados"] += 1
+                    confirmados_n[e.get("n")] += 1
+                    sessoes_clique.add(s)
+    cols = ("visitas", "pessoas", "buscas", "cliques", "confirmados")
+    linhas = [f"achados: últimos {dias} dias (horário de Brasília)",
+              "dia    " + "".join(f"{c:>12}" for c in cols)]
+    total: Counter = Counter()
+    for nome in sorted(por_dia, key=lambda d: d[3:] + d[:2]):
+        total.update(por_dia[nome])
+        linhas.append(f"{nome}  " + "".join(f"{por_dia[nome][c]:>12}" for c in cols))
+    linhas.append("total  " + "".join(f"{total[c]:>12}" for c in cols))
+    linhas.append("")
+    linhas.append("visitas = HTML entregue; pessoas = navegador rodou a página; confirmados = clique de quem estava com a página aberta")
+    linhas.append(f"robôs ignorados: {robos}")
+    if sessoes:
+        clicaram = len(sessoes_clique & sessoes)
+        linhas.append(f"pessoas que clicaram em algo: {clicaram} de {len(sessoes)} ({clicaram / len(sessoes):.0%})")
+    linhas.append(f"de onde vieram (pessoas): {_lista(origem)}")
+    linhas.append(f"app (pessoas): {_lista(apps)}")
+    linhas.append(f"aparelho (pessoas): {_lista(disp)}")
+    linhas.append(f"buscas por número (placas do topo): {_lista(buscas, '#')}")
+    linhas.append(f"cliques confirmados por achado: {_lista(confirmados_n, '#')}")
+    sem = sum(cliques_n.values()) - sum(confirmados_n.values())
+    if sem:
+        linhas.append(f"cliques sem confirmação (pré-visualizador, link aberto direto ou anteriores a 22/12): {sem} — {_lista(cliques_n - confirmados_n, '#')}")
     return "\n".join(linhas) + "\n"
