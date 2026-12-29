@@ -36,10 +36,11 @@ _ENVIAVEL = re.compile(
     r"^(campanhas/[a-z0-9_-]+/saida/[A-Za-z0-9._-]+\.mp4"
     r"|campanhas/[a-z0-9_-]+/saida/publicados\.json"
     r"|contas/[a-z0-9_-]+\.json|youtube_local\.json|google_client\.json"
-    r"|eventos\.jsonl|fila_pausa(_[a-z0-9_-]+)?\.json|cr_cookie\.txt)$"
+    r"|eventos\.jsonl|fila_pausa(_[a-z0-9_-]+)?\.json|cr_cookie\.txt"
+    r"|buffer\.json|redes/lote4/(posts\.txt|ordem\d+\.txt|recibos\.json))$"
 )
 _LEGIVEL = re.compile(r"^(campanhas/[a-z0-9_-]+/saida/publicados\.json|eventos\.jsonl|fila\.log|fila_pausa(_[a-z0-9_-]+)?\.json"
-                      r"|cr_envios\.json|cr_estado\.json)$")
+                      r"|cr_envios\.json|cr_estado\.json|redes/lote4/(posts\.txt|ordem\d+\.txt|recibos\.json))$")
 
 
 def pasta(data_dir: Path) -> Path:
@@ -100,20 +101,20 @@ def definir_ativa(data_dir: Path, valor: bool) -> None:
     )
 
 
-def proxima_rodada(agora: datetime) -> datetime:
+def proxima_rodada(agora: datetime, horas: list[int] | None = None) -> datetime:
     agora = agora.astimezone(FUSO)
     for dia in range(2):
-        for hora in sorted(HORAS):
+        for hora in sorted(horas or HORAS):
             momento = (agora + timedelta(days=dia)).replace(hour=hora, minute=0, second=0, microsecond=0)
             if momento > agora:
                 return momento
     raise ValueError("FILA_HORAS vazio")
 
 
-def executar(*args: str, timeout: int = 3600) -> tuple[int, str]:
+def executar(*args: str, timeout: int = 3600, modulo: str = "app.yt") -> tuple[int, str]:
     """Roda `python -m app.yt ...` em outro processo (SystemExit e prints não derrubam o servidor)."""
     proc = subprocess.run(
-        [sys.executable, "-m", "app.yt", *args], cwd=APP_DIR, capture_output=True, text=True,
+        [sys.executable, "-m", modulo, *args], cwd=APP_DIR, capture_output=True, text=True,
         timeout=timeout, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     return proc.returncode, (proc.stdout + proc.stderr).strip()
@@ -155,6 +156,42 @@ def run_forever(data_dir: Path) -> None:
             except Exception as erro:  # a fila nunca pode matar a thread do agendador
                 with (pasta(data_dir) / "fila.log").open("a", encoding="utf-8") as log:
                     log.write(f"===== {datetime.now(FUSO):%d/%m/%Y %H:%M:%S} erro no servidor: {erro!r}\n")
+        time.sleep(1)
+
+
+# ---------- Instagram e Pinterest da Luzinha, pelo Buffer ----------
+
+BUFFER_HORAS = [int(h) for h in os.environ.get("BUFFER_HORAS", "9,15,22").split(",") if h.strip()]
+_buffer = threading.Lock()
+
+
+def buffer(data_dir: Path, *, agendar: bool = False) -> str:
+    if not (pasta(data_dir) / "buffer.json").is_file():
+        return "= Buffer sem chave no servidor"
+    if not _buffer.acquire(blocking=False):
+        return "= já tem um reabastecimento em andamento"
+    try:
+        codigo, saida = executar(*(["--agendar"] if agendar else []), modulo="app.buffer_fila", timeout=1800)
+    finally:
+        _buffer.release()
+    if agendar:
+        with (pasta(data_dir) / "fila.log").open("a", encoding="utf-8") as log:
+            log.write(f"===== {datetime.now(FUSO):%d/%m/%Y %H:%M:%S} (buffer, saída {codigo})\n{saida}\n")
+    return saida
+
+
+def run_buffer(data_dir: Path) -> None:
+    """Completa os 10 agendados de cada canal algumas vezes por dia, depois dos horários de post."""
+    while True:
+        alvo = proxima_rodada(datetime.now(FUSO), BUFFER_HORAS)
+        while (falta := (alvo - datetime.now(FUSO)).total_seconds()) > 0:
+            time.sleep(min(falta, 60))
+        try:
+            if (pasta(data_dir) / "buffer.json").is_file():
+                buffer(data_dir, agendar=True)
+        except Exception as erro:  # nunca derruba a thread
+            with (pasta(data_dir) / "fila.log").open("a", encoding="utf-8") as log:
+                log.write(f"===== {datetime.now(FUSO):%d/%m/%Y %H:%M:%S} erro no buffer: {type(erro).__name__}\n")
         time.sleep(1)
 
 
