@@ -41,6 +41,7 @@ async def _lifespan(_app: FastAPI):
     threading.Thread(target=scheduler.run_forever, args=(store, data_dir), daemon=True).start()
     threading.Thread(target=fila_vps.run_forever, args=(data_dir,), daemon=True).start()
     threading.Thread(target=fila_vps.run_envios, args=(data_dir,), daemon=True).start()
+    threading.Thread(target=fila_vps.run_buffer, args=(data_dir,), daemon=True).start()
     yield
 
 
@@ -538,6 +539,12 @@ def fila_baixar(caminho: str, _auth_ok: None = Depends(_auth)) -> FileResponse:
 @app.get("/fila/painel", response_class=PlainTextResponse)
 async def fila_painel(api: bool = True, _auth_ok: None = Depends(_auth)) -> str:
     return await run_in_threadpool(fila_vps.painel, api)
+
+
+@app.post("/fila/buffer", response_class=PlainTextResponse)
+async def fila_buffer(agendar: bool = False, _auth_ok: None = Depends(_auth)) -> str:
+    """Instagram e Pinterest da Luzinha. Por padrão só simula."""
+    return await run_in_threadpool(fila_vps.buffer, data_dir, agendar=agendar)
 
 
 @app.post("/fila/rodada", response_class=PlainTextResponse)

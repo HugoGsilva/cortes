@@ -10,6 +10,8 @@ Configuração em .data/vps.json (fora do git): {"url": "https://cortes.hugogsil
     python -m app.vps baixar                 # traz publicados/eventos/log do servidor para .data (backup)
     python -m app.vps dry-run                # o que a próxima rodada faria
     python -m app.vps ativar | desativar
+    python -m app.vps buffer [--agendar]     # Instagram/Pinterest: simula ou completa a fila do Buffer
+    python -m app.vps buffer --configurar    # manda a chave do Buffer, os textos e a ordem (recibos só na 1ª vez)
 """
 
 from __future__ import annotations
@@ -143,7 +145,7 @@ def baixar() -> None:
             destino.parent.mkdir(parents=True, exist_ok=True)
             destino.write_bytes(_pedir("GET", f"/fila/arquivo?caminho={_q(remoto)}"))
             n += 1
-    for nome in ["eventos.jsonl", "fila.log", "cr_envios.json", "cr_estado.json", *[k for k in la if k.startswith("fila_pausa")]]:
+    for nome in ["eventos.jsonl", "fila.log", "cr_envios.json", "cr_estado.json", "redes/lote4/recibos.json", *[k for k in la if k.startswith("fila_pausa")]]:
         if nome in la:
             destino = DADOS / ("fila_vps.log" if nome == "fila.log" else nome)
             destino.write_bytes(_pedir("GET", f"/fila/arquivo?caminho={_q(nome)}"))
@@ -152,6 +154,21 @@ def baixar() -> None:
         if pausa.name not in la:
             pausa.unlink()  # pausa que já venceu no servidor
     print(f"ok: {n} arquivo(s) copiados do servidor para {DADOS}")
+
+
+def configurar_buffer() -> None:
+    """A chave sai do cofre do Windows direto para o servidor (nunca é impressa) e não pode ser lida de volta."""
+    from app import buffer_rascunho
+    la = json.loads(_pedir("GET", "/fila/lista"))
+    lote = DADOS / "redes" / "lote4"
+    for local in [lote / "posts.txt", *sorted(lote.glob("ordem*.txt"))]:
+        _subir(local, local.relative_to(DADOS).as_posix())
+    recibos = "redes/lote4/recibos.json"
+    if recibos not in la:  # depois da primeira vez, os recibos do servidor é que valem
+        _subir(DADOS / recibos, recibos)
+    corpo = json.dumps(buffer_rascunho.conexao_local()).encode()
+    _pedir("PUT", "/fila/arquivo?caminho=buffer.json", dados=corpo, tamanho=len(corpo), timeout=120)
+    print("ok: Buffer configurado no servidor")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -170,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     ac = sub.add_parser("achados", help="visitas e cliques da página de achados")
     ac.add_argument("--dias", type=int, default=7)
     sub.add_parser("desativar")
+    bu = sub.add_parser("buffer", help="fila do Instagram e do Pinterest da Luzinha")
+    bu.add_argument("--agendar", action="store_true")
+    bu.add_argument("--configurar", action="store_true")
     args = parser.parse_args(argv)
 
     if args.cmd == "estado":
@@ -184,6 +204,10 @@ def main(argv: list[str] | None = None) -> int:
         print(_pedir("POST", "/fila/rodada?dry_run=true", dados=b"").decode("utf-8"))
     elif args.cmd == "achados":
         print(_pedir("GET", f"/achados/stats?dias={args.dias}").decode("utf-8"), end="")
+    elif args.cmd == "buffer":
+        if args.configurar:
+            configurar_buffer()
+        print(_pedir("POST", f"/fila/buffer?agendar={'true' if args.agendar else 'false'}", dados=b"", timeout=1800).decode("utf-8"))
     elif args.cmd in ("ativar", "desativar"):
         print(json.loads(_pedir("POST", "/fila/ativa", json_corpo={"ativa": args.cmd == "ativar"})))
     return 0
