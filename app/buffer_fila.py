@@ -14,6 +14,8 @@ from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import requests
+
 from app import buffer_instagram as bi
 from app import buffer_rascunho as br
 from app.meta_reels import _hash
@@ -27,6 +29,13 @@ SITE = "https://achadosluzinha.shulas.cloud/"
 HORAS = {"instagram": (time(12, 10), time(18, 10), time(21, 10)), "pinterest": (time(11, 20), time(17, 20), time(20, 20))}
 AVISO = "Posso receber comissão pela compra."
 MAXIMO = 10
+CARENCIA = timedelta(minutes=10)  # antes disso, um envio sem resposta ainda pode aparecer no Buffer
+FILA = """query Fila($org: OrganizationId!, $canal: ChannelId!, $depois: String) {
+  posts(first: 100, after: $depois, input: {organizationId:$org,filter:{channelIds:[$canal],status:[draft,scheduled,sent,sending,needs_approval,error]}}) {
+    pageInfo {hasNextPage endCursor}
+    edges {node {id channelId status text dueAt error {message}}}
+  }
+}"""
 
 
 def conexao() -> dict:
@@ -77,10 +86,32 @@ def proxima(depois: datetime, horas) -> datetime:
 
 
 def _listar(c, canal):
-    dados = br.bp._consultar(c["chave"], br.POSTS, {"org": c["org"], "canal": canal})["posts"]
-    if dados["pageInfo"]["hasNextPage"]:
-        raise RuntimeError("Histórico do Buffer passou de 100 posts. Paginar antes de agendar.")
-    return [e["node"] for e in dados["edges"]]
+    posts, depois = [], None
+    while True:
+        dados = br.bp._consultar(c["chave"], FILA, {"org": c["org"], "canal": canal, "depois": depois})["posts"]
+        posts += [e["node"] for e in dados["edges"]]
+        if not dados["pageInfo"]["hasNextPage"]:
+            return posts
+        if dados["pageInfo"]["endCursor"] in (None, depois):
+            raise RuntimeError("O Buffer não entregou a lista completa de posts.")
+        depois = dados["pageInfo"]["endCursor"]
+
+
+def _resolver(rede: str, feitos: dict, fila: list[dict], todos: dict) -> None:
+    """Envio que ficou sem resposta: adota o post se o Buffer o criou, ou libera o vídeo se não criou."""
+    for ident, r in [x for x in feitos.items() if x[1].get("estado") == "enviando"]:
+        achados = [p for p in fila if p["text"] == legenda(rede, todos[ident])]
+        if len(achados) > 1:
+            raise RuntimeError(f"{rede}: {ident} aparece {len(achados)} vezes no Buffer. Conferir antes de continuar.")
+        if achados:
+            p = achados[0]
+            feitos[ident] = {"estado": p["status"], "id": p["id"], "quando": p["dueAt"] or r["quando"]}
+            print(f"  + {ident}: o Buffer já tinha criado, recibo recuperado")
+        elif "em" in r and datetime.now(timezone.utc) - datetime.fromisoformat(r["em"]) < CARENCIA:
+            raise RuntimeError(f"{rede}: {ident} foi enviado agora há pouco, sem resposta. Tentar de novo em 10 minutos.")
+        else:
+            del feitos[ident]
+            print(f"  + {ident}: o Buffer não criou, volta para a fila")
 
 
 def _canal(c, rede):
@@ -98,16 +129,16 @@ def abastecer(rede: str, agendar: bool, inicio: datetime | None = None) -> None:
     canal = _canal(c, rede)
     recibos = json.loads(RECIBOS.read_text(encoding="utf-8")) if RECIBOS.exists() else {}
     feitos = recibos.setdefault(rede, {})
-    if any(r.get("estado") == "enviando" for r in feitos.values()):
-        raise RuntimeError(f"{rede}: há um envio sem confirmação em recibos.json. Conferir no Buffer antes de repetir.")
-    fila = _listar(c, canal)
+    fila, todos = _listar(c, canal), posts()
+    _resolver(rede, feitos, fila, todos)
+    if agendar:
+        _gravar(recibos)
     marcados = [p for p in fila if p["status"] in ("scheduled", "sending")]
     ultimo = max([datetime.now(timezone.utc) + timedelta(minutes=20), *([inicio] if inicio else []),
                   *(datetime.fromisoformat(p["dueAt"].replace("Z", "+00:00")) for p in marcados if p["dueAt"])])
     vagas = MAXIMO - len(marcados)
     print(f"{rede}: {len(marcados)} agendados, {vagas} vagas")
     na_meta = {json.loads(a.read_text(encoding="utf-8"))["sha256"] for a in LOTE.parent.glob("*/meta-reels.json")}
-    todos = posts()
     for ident in ordem():
         if vagas <= 0:
             break
@@ -123,7 +154,7 @@ def abastecer(rede: str, agendar: bool, inicio: datetime | None = None) -> None:
         ultimo, vagas = quando, vagas - 1
         if not agendar:
             continue
-        feitos[ident] = {"estado": "enviando", "quando": quando.isoformat()}
+        feitos[ident] = {"estado": "enviando", "quando": quando.isoformat(), "em": datetime.now(timezone.utc).isoformat()}
         _gravar(recibos)
         meta = ({"instagram": {"type": "reel", "shouldShareToFeed": True, "isAiGenerated": True}} if rede == "instagram" else
                 {"pinterest": {"boardServiceId": c["board_id"], "title": p["titulo"], "url": link(rede, p["n"])}})
@@ -145,7 +176,7 @@ def abastecer(rede: str, agendar: bool, inicio: datetime | None = None) -> None:
             p = reais.get(r["id"])
             novo = p["status"] if p else "sumiu"  # apagado à mão no Buffer: não reenvia sozinho
             if novo != r["estado"] and novo in ("sumiu", "error"):
-                print(f"  ! {ident}: {novo} no Buffer")
+                print(f"  ! {ident}: {novo} no Buffer. {((p or {}).get('error') or {}).get('message') or ''}".rstrip())
             if novo == "scheduled" and datetime.fromisoformat(p["dueAt"].replace("Z", "+00:00")) != datetime.fromisoformat(r["quando"]):
                 r["quando"] = p["dueAt"]  # horário mudado à mão no Buffer
             r["estado"] = novo
@@ -164,5 +195,5 @@ if __name__ == "__main__":
     for rede in o.rede or HORAS:
         try:
             abastecer(rede, o.agendar, o.inicio)
-        except RuntimeError as e:
-            print(f"{rede}: {e}")
+        except (RuntimeError, requests.RequestException) as e:  # uma rede com problema não para a outra
+            print(f"{rede}: {e if isinstance(e, RuntimeError) else 'falha de rede no envio do vídeo'}")
